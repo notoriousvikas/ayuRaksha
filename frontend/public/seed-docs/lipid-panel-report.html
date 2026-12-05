@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lipid Profile &amp; Metabolic Panel</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 28px; background: #fff; }
+    .header { border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; }
+    h1 { font-size: 18px; margin: 0 0 4px; color: #0b1120; }
+    .meta { font-size: 12px; color: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 9px 8px; text-align: left; }
+    th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #475569; }
+    .flag { color: #b45309; font-weight: 700; }
+    .ok { color: #047857; font-weight: 600; }
+    .note { margin-top: 18px; padding: 12px; background: #ecfdf5; border-left: 3px solid #059669; font-size: 12px; color: #065f46; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>AyuRaksha Preventive Health Lab</h1>
+      <div class="meta">Fasting Lipid Profile, HbA1c &amp; Vitamin Panel</div>
+    </div>
+    <div class="meta" style="text-align:right">
+      <strong>Patient:</strong> Vikas Baboria (27Y)<br />
+      <strong>Ref:</strong> Dr. Rohan Deshmukh
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Test</th><th>Result</th><th>Target Range</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Total Cholesterol</td><td>182 mg/dL</td><td>&lt; 200 mg/dL</td><td class="ok">Optimal</td></tr>
+      <tr><td>LDL Cholesterol</td><td>106 mg/dL</td><td>&lt; 100 mg/dL</td><td class="flag">Near Optimal</td></tr>
+      <tr><td>HDL Cholesterol</td><td>48 mg/dL</td><td>&gt; 40 mg/dL</td><td class="ok">Desirable</td></tr>
+      <tr><td>Triglycerides</td><td>138 mg/dL</td><td>&lt; 150 mg/dL</td><td class="ok">Normal</td></tr>
+      <tr><td>HbA1c</td><td>5.3 %</td><td>&lt; 5.7 %</td><td class="ok">Normal</td></tr>
+      <tr><td>25-OH Vitamin D</td><td>21 ng/mL</td><td>30 – 100 ng/mL</td><td class="flag">Insufficient</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <strong>Summary:</strong> Glycemic control and lipid ratios are well maintained. Vitamin D3 supplementation recommended for 8 weeks.
+  </div>
+</body>
+</html>

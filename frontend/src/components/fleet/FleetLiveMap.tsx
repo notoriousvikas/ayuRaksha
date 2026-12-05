@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { ensureMaplibreWorker } from '../../utils/maplibreWorker';
 import { MapPin, Navigation, RefreshCw } from 'lucide-react';
 
 export interface MapAmbulanceItem {
@@ -214,6 +215,7 @@ export default function FleetLiveMap({
   useEffect(() => {
     if (!containerRef.current || !initialCenter || mapRef.current) return;
 
+    ensureMaplibreWorker();
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: {

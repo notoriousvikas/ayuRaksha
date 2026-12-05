@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { ensureMaplibreWorker } from '../../utils/maplibreWorker';
 import { MapPin, Clock } from 'lucide-react';
 
 interface LiveEmergencyMapProps {
@@ -30,6 +31,7 @@ export default function LiveEmergencyMap({
     if (!containerRef.current || !centerCoords) return;
 
     if (!mapRef.current) {
+      ensureMaplibreWorker();
       mapRef.current = new maplibregl.Map({
         container: containerRef.current,
         style: {

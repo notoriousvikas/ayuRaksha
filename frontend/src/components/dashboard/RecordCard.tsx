@@ -74,18 +74,18 @@ export default function RecordCard({ record, onView, onDeleted, onAnalyzed }: Re
   return (
     <div
       onClick={() => onView(record)}
-      className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
+      className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between min-w-0 overflow-hidden"
     >
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${config.badge}`}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0 ${config.badge}`}>
             {config.icon}
             <span>{record.category || 'Medical Record'}</span>
           </span>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {triageLevel && (
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase border whitespace-nowrap ${
                 triageLevel === 'CRITICAL'
                   ? 'bg-rose-50 text-rose-700 border-rose-200'
                   : triageLevel === 'URGENT'
@@ -96,21 +96,21 @@ export default function RecordCard({ record, onView, onDeleted, onAnalyzed }: Re
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200">
-              <Lock className="w-3 h-3 text-emerald-600" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+              <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
               <span>Encrypted</span>
             </span>
 
             {hasAiSummary && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">
-                <Sparkles className="w-3 h-3 text-indigo-500" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                <Sparkles className="w-3 h-3 text-indigo-500 shrink-0" />
                 <span>AI Parsed</span>
               </span>
             )}
           </div>
         </div>
 
-        <h4 className="font-extrabold text-base text-navy-900 group-hover:text-trust-600 transition-colors line-clamp-1">
+        <h4 className="font-extrabold text-base text-navy-900 group-hover:text-trust-600 transition-colors line-clamp-1 break-words">
           {record.title}
         </h4>
 

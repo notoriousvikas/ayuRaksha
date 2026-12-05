@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chest X-Ray (PA View) Radiograph Preview</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #e2e8f0; margin: 0; padding: 20px; }
+    .card { max-width: 520px; margin: 0 auto; background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 18px; }
+    .top { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+    .title { font-size: 15px; font-weight: 700; color: #fff; margin: 0 0 12px; }
+    svg { width: 100%; height: auto; border-radius: 10px; background: #020617; border: 1px solid #1e293b; }
+    .footer { margin-top: 12px; font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <span>MODALITY: CR CHEST PA VIEW</span>
+      <span>PATIENT: VIKAS BABORIA</span>
+    </div>
+    <h1 class="title">Chest Radiograph &mdash; Bronchial Follow-up</h1>
+    <svg viewBox="0 0 360 280" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="280" fill="#030712" />
+      <ellipse cx="180" cy="140" rx="122" ry="110" fill="#0f172a" opacity="0.65" />
+      <!-- Trachea & Spine -->
+      <rect x="174" y="24" width="12" height="226" rx="6" fill="#475569" opacity="0.45" />
+      <!-- Left & Right Lung Fields -->
+      <path d="M168 48 C122 52, 86 105, 84 185 C83 220, 118 228, 166 210 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+      <path d="M192 48 C238 52, 274 105, 276 185 C277 220, 242 228, 194 210 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+      <!-- Rib Markings -->
+      <g stroke="#94a3b8" stroke-width="2" opacity="0.22" fill="none">
+        <path d="M98 86 Q180 72 262 86" />
+        <path d="M90 118 Q180 102 270 118" />
+        <path d="M86 150 Q180 134 274 150" />
+        <path d="M88 182 Q180 166 272 182" />
+      </g>
+      <!-- Subtle peribronchial thickening highlight -->
+      <circle cx="145" cy="148" r="18" fill="#38bdf8" opacity="0.16" />
+      <text x="14" y="266" fill="#94a3b8" font-size="10" font-family="monospace">PA ERECT &bull; NO EFFUSION &bull; CARDIAC SILHOUETTE NORMAL</text>
+    </svg>
+    <div class="footer">
+      <strong>Radiology Impression:</strong> Clear lung fields bilaterally with mild peribronchial wall thickening. No consolidation, pneumothorax, or pleural effusion detected.
+    </div>
+  </div>
+</body>
+</html>

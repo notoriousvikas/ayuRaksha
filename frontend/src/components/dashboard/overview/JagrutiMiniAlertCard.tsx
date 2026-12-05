@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { HotspotItem } from '../../jagruti/HotspotDetailsCard';
+import { ensureMaplibreWorker } from '../../../utils/maplibreWorker';
 
 export interface NearbyAdvisoryItem {
   id: string;
@@ -252,15 +253,17 @@ export default function JagrutiMiniAlertCard({
     if (loading || !mapContainerRef.current || mapRef.current || !hasAlerts || mapFailed) return;
 
     try {
+      ensureMaplibreWorker();
       const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: OSM_MINI_STYLE,
         center: mapCenter,
-        zoom: hotspotsRef.current.length > 0 ? 10.5 : 9.5,
+        zoom: hotspotsRef.current.length > 0 ? 11 : 9.5,
         attributionControl: false,
       });
 
-      map.on('style.load', () => {
+      const setupLayers = () => {
+        if (!mapRef.current) return;
         map.resize();
         if (!map.getSource('jagruti-mini-hexes')) {
           map.addSource('jagruti-mini-hexes', {
@@ -285,7 +288,7 @@ export default function JagrutiMiniAlertCard({
                 '#EAB308',
                 '#94A3B8',
               ],
-              'fill-opacity': 0.36,
+              'fill-opacity': 0.44,
             },
           });
           map.addLayer({
@@ -306,7 +309,7 @@ export default function JagrutiMiniAlertCard({
                 '#CA8A04',
                 '#64748B',
               ],
-              'line-width': 1.5,
+              'line-width': 2,
             },
           });
         }
@@ -335,7 +338,7 @@ export default function JagrutiMiniAlertCard({
                 '#EAB308',
                 '#3B82F6',
               ],
-              'circle-opacity': 0.25,
+              'circle-opacity': 0.28,
               'circle-blur': 0.8,
             },
           });
@@ -381,9 +384,14 @@ export default function JagrutiMiniAlertCard({
         });
 
         setMapReady(true);
-      });
+      };
 
       mapRef.current = map;
+      if (map.isStyleLoaded()) {
+        setupLayers();
+      } else {
+        map.once('style.load', setupLayers);
+      }
     } catch {
       setMapFailed(true);
     }
@@ -413,7 +421,7 @@ export default function JagrutiMiniAlertCard({
     if (!map || !mapReady) return;
     map.easeTo({
       center: mapCenter,
-      zoom: hotspots.length > 0 ? 10.5 : 9.5,
+      zoom: hotspots.length > 0 ? 11 : 9.5,
       duration: 400,
     });
   }, [mapReady, mapCenter, hotspots.length]);

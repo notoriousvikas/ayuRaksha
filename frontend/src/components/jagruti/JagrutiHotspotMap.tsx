@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import HotspotLegend from './HotspotLegend';
 import HotspotDetailsCard, { HotspotItem } from './HotspotDetailsCard';
+import { ensureMaplibreWorker } from '../../utils/maplibreWorker';
 
 const SEVERITY_COLORS = {
   high: '#EF4444',
@@ -148,6 +149,7 @@ export default function JagrutiHotspotMap({
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
+    ensureMaplibreWorker();
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: OSM_STYLE,
