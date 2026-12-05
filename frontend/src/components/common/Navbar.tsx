@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   ShieldCheck,
@@ -16,14 +16,45 @@ import {
   Calendar,
   Pill,
   ScanLine,
+  Radio,
+  Share2,
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const avatarRef = useRef<HTMLDivElement>(null);
+
+  const currentPath = location.pathname.toLowerCase();
+  const isVaultPath = [
+    '/dashboard',
+    '/medicalrecords',
+    '/medical-records',
+    '/records',
+    '/medicaltimeline',
+    '/medical-timeline',
+    '/timeline',
+    '/aiprescriptions',
+    '/ai-prescriptions',
+    '/prescriptions',
+    '/imagingscans',
+    '/imaging-scans',
+    '/imaging',
+    '/scans',
+    '/pranasetu',
+    '/prana-setu',
+    '/jagrutialerts',
+    '/jagruti-alerts',
+    '/jagruti',
+    '/alerts',
+    '/doctor-qr',
+    '/doctorqr',
+    '/share-access',
+    '/shareaccess',
+  ].some((p) => currentPath === p || currentPath.startsWith('/records/'));
 
   const isDriverRole = user?.role === 'driver';
   const isProviderRole =
@@ -70,7 +101,7 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/80 border-b border-slate-200/70">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link to={homeDestination} className="flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-trust-600 to-trust-500 text-white flex items-center justify-center shadow-md shadow-trust-500/20 group-hover:scale-105 transition-transform">
@@ -79,16 +110,16 @@ export default function Navbar() {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-xl tracking-tight text-navy-900">AyuRaksha</span>
-                <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 rounded-md">
-                  Life Saver
+                <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-trust-50 text-trust-700 border border-trust-200/70 rounded-md">
+                  MediVault
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">Life Saver &bull; AI Medical Triage</p>
+              <p className="text-[11px] text-slate-500 font-medium">Connected Care &amp; Emergency Network</p>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden lg:flex items-center gap-6">
             {isAuthenticated ? (
               isProviderRole ? (
                 <>
@@ -112,7 +143,11 @@ export default function Navbar() {
                 <>
                   <Link
                     to={user?.role === 'admin' ? '/admin' : '/dashboard'}
-                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                    className={`text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+                      (user?.role === 'admin' ? currentPath === '/admin' : isVaultPath)
+                        ? 'text-trust-600 font-bold'
+                        : 'text-slate-600 hover:text-trust-600'
+                    }`}
                   >
                     <span>{user?.role === 'admin' ? 'Admin Portal' : 'Dashboard'}</span>
                     {user?.role === 'admin' && (
@@ -123,7 +158,11 @@ export default function Navbar() {
                   </Link>
                   <Link
                     to="/consultations"
-                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                    className={`text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+                      currentPath === '/consultations'
+                        ? 'text-trust-600 font-bold'
+                        : 'text-slate-600 hover:text-trust-600'
+                    }`}
                   >
                     <MessageSquare className="w-4 h-4 text-trust-600" />
                     <span>{user?.role === 'doctor' ? 'Patient Consults' : 'Doctor Chat'}</span>
@@ -134,7 +173,11 @@ export default function Navbar() {
                   {user?.role === 'patient' && (
                     <Link
                       to="/emergency-sos"
-                      className="text-sm font-bold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5"
+                      className={`text-sm font-bold transition-colors flex items-center gap-1.5 ${
+                        currentPath.startsWith('/emergency-sos')
+                          ? 'text-red-700 underline underline-offset-4'
+                          : 'text-red-600 hover:text-red-700'
+                      }`}
                     >
                       <span>Emergency SOS</span>
                       <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
@@ -142,7 +185,11 @@ export default function Navbar() {
                   )}
                   <Link
                     to="/shared-portal"
-                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                    className={`text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+                      currentPath === '/shared-portal'
+                        ? 'text-trust-600 font-bold'
+                        : 'text-slate-600 hover:text-trust-600'
+                    }`}
                   >
                     <span>Emergency Portal</span>
                     <span className="w-1.5 h-1.5 rounded-full bg-trust-600" />
@@ -151,29 +198,82 @@ export default function Navbar() {
               )
             ) : (
               <>
-                <Link to="/" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors">
-                  Overview
+                <Link
+                  to="/"
+                  onClick={() => {
+                    if (location.pathname === '/') window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors"
+                >
+                  Home
                 </Link>
-                <a href="#features" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors">
+                <a
+                  href="/#ecosystem"
+                  onClick={(e) => {
+                    if (location.pathname === '/') {
+                      e.preventDefault();
+                      document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors"
+                >
+                  Ecosystem
+                </a>
+                <a
+                  href="/#features"
+                  onClick={(e) => {
+                    if (location.pathname === '/') {
+                      e.preventDefault();
+                      document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors"
+                >
                   Features
                 </a>
-                <a href="#workflow" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors">
-                  How it works
+                <a
+                  href="/#workflow"
+                  onClick={(e) => {
+                    if (location.pathname === '/') {
+                      e.preventDefault();
+                      document.getElementById('workflow')?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors"
+                >
+                  How It Works
                 </a>
-                <Link to="/shared-portal" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5">
-                  <span>Doctor Portal</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-trust-600" />
-                </Link>
-                <Link to="/auth?role=provider" className="text-sm font-bold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5">
-                  <span>Ambulance Portal</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                </Link>
+                <a
+                  href="/#ayuraksha"
+                  onClick={(e) => {
+                    if (location.pathname === '/') {
+                      e.preventDefault();
+                      document.getElementById('ayuraksha')?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-sm font-bold text-rose-600 hover:text-rose-700 transition-colors flex items-center gap-1.5"
+                >
+                  <span>AyuRaksha</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                </a>
+                <a
+                  href="/#about"
+                  onClick={(e) => {
+                    if (location.pathname === '/') {
+                      e.preventDefault();
+                      document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors"
+                >
+                  About
+                </a>
               </>
             )}
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2.5">
             <Link
               to="/shared-portal"
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100/80 hover:bg-slate-200/80 rounded-xl transition-colors border border-slate-200"
@@ -256,7 +356,39 @@ export default function Navbar() {
                               className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-900 transition"
                             >
                               <ScanLine className="w-4 h-4 text-violet-500" />
-                              Imaging & Scans
+                              Imaging &amp; X-Rays
+                            </Link>
+                            <Link
+                              to="/pranaSetu"
+                              onClick={() => setAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-900 transition"
+                            >
+                              <QrCode className="w-4 h-4 text-rose-500" />
+                              PranaSetu Pass
+                            </Link>
+                            <Link
+                              to="/jagrutiAlerts"
+                              onClick={() => setAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-900 transition"
+                            >
+                              <Radio className="w-4 h-4 text-rose-500" />
+                              Jagruti Alerts
+                            </Link>
+                            <Link
+                              to="/doctor-qr"
+                              onClick={() => setAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-900 transition"
+                            >
+                              <QrCode className="w-4 h-4 text-trust-600" />
+                              Doctor Registration QR
+                            </Link>
+                            <Link
+                              to="/share-access"
+                              onClick={() => setAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-900 transition"
+                            >
+                              <Share2 className="w-4 h-4 text-slate-500" />
+                              Share Vault Access
                             </Link>
                           </>
                         )}
@@ -308,13 +440,13 @@ export default function Navbar() {
                   to="/auth"
                   className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-navy-900 transition-colors"
                 >
-                  Log In
+                  Login
                 </Link>
                 <Link
                   to="/auth?tab=register"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-trust-600 text-white font-semibold text-sm hover:bg-trust-700 transition shadow-sm shadow-trust-600/30"
                 >
-                  <span>Access Vault</span>
+                  <span>Get Started</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -322,9 +454,10 @@ export default function Navbar() {
           </div>
 
           {/* Mobile menu button */}
-          <div className="md:hidden flex items-center">
+          <div className="lg:hidden flex items-center">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle navigation menu"
               className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -335,7 +468,7 @@ export default function Navbar() {
 
       {/* Mobile menu dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-3">
+        <div className="lg:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-2">
           {isAuthenticated ? (
             <>
               <Link
@@ -389,31 +522,85 @@ export default function Navbar() {
             <>
               <Link
                 to="/"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
               >
-                Overview
+                Home
               </Link>
               <a
-                href="#features"
-                onClick={() => setMobileMenuOpen(false)}
+                href="/#ecosystem"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') {
+                    e.preventDefault();
+                    document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
+              >
+                Ecosystem
+              </a>
+              <a
+                href="/#features"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') {
+                    e.preventDefault();
+                    document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
                 className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
               >
                 Features
               </a>
               <a
-                href="#workflow"
-                onClick={() => setMobileMenuOpen(false)}
+                href="/#workflow"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') {
+                    e.preventDefault();
+                    document.getElementById('workflow')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
                 className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
               >
-                How it works
+                How It Works
+              </a>
+              <a
+                href="/#ayuraksha"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') {
+                    e.preventDefault();
+                    document.getElementById('ayuraksha')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="block px-3 py-2 text-base font-bold text-rose-600 hover:bg-rose-50 rounded-lg"
+              >
+                AyuRaksha Emergency Network
+              </a>
+              <a
+                href="/#about"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/') {
+                    e.preventDefault();
+                    document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
+              >
+                About &amp; Security
               </a>
               <Link
                 to="/shared-portal"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50 rounded-lg"
+                className="block px-3 py-2 text-base font-semibold text-trust-700 hover:bg-slate-50 rounded-lg"
               >
-                Doctor & Emergency Portal
+                Emergency QR / Doctor Scan
               </Link>
             </>
           )}
@@ -445,14 +632,14 @@ export default function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full text-center px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm"
                 >
-                  Log In
+                  Login
                 </Link>
                 <Link
                   to="/auth?tab=register"
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full text-center px-4 py-2.5 rounded-xl bg-trust-600 text-white font-semibold text-sm"
                 >
-                  Access Vault
+                  Get Started
                 </Link>
               </>
             )}

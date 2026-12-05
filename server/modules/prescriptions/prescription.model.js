@@ -6,6 +6,7 @@ const medicationSchema = new mongoose.Schema(
     dosage: { type: String, required: true, trim: true },
     duration: { type: String, required: true, trim: true },
     frequency: { type: String, required: true, trim: true },
+    instructions: { type: String, trim: true },
   },
   { _id: false }
 );
@@ -19,6 +20,13 @@ const prescriptionSchema = new mongoose.Schema(
       index: true,
     },
     doctorName: { type: String, required: true, trim: true },
+    diagnosis: { type: String, trim: true },
+    notes: { type: String, trim: true },
+    status: {
+      type: String,
+      enum: ['active', 'completed'],
+      default: 'active',
+    },
     medications: { type: [medicationSchema], default: [] },
     date: { type: Date, default: Date.now },
   },

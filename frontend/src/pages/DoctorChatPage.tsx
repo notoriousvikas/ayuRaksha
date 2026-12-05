@@ -47,7 +47,12 @@ export default function DoctorChatPage() {
   const [myRecords, setMyRecords] = useState<MedicalRecord[]>([]);
 
   // UI & Input states
-  const [activeTab, setActiveTab] = useState<'chats' | 'appointments' | 'doctors'>('chats');
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'chats' | 'appointments' | 'doctors'>(
+    initialTabParam === 'appointments' || initialTabParam === 'doctors'
+      ? initialTabParam
+      : 'chats'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSpecialization, setSelectedSpecialization] = useState('all');
   const [messageInput, setMessageInput] = useState('');
@@ -154,6 +159,13 @@ export default function DoctorChatPage() {
   }, [isDoctor]);
 
   useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'appointments' || tabParam === 'doctors' || tabParam === 'chats') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     if (isAuthenticated) {
       const initialId = searchParams.get('id');
       fetchConsultations(initialId);
@@ -203,7 +215,9 @@ export default function DoctorChatPage() {
 
       const currentParamId = searchParams.get('id');
       if (currentParamId !== activeConsultation._id) {
-        setSearchParams({ id: activeConsultation._id }, { replace: true });
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('id', activeConsultation._id);
+        setSearchParams(nextParams, { replace: true });
       }
 
       if (pollingRef.current) clearInterval(pollingRef.current);

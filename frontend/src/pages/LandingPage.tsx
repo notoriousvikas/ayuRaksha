@@ -2,8 +2,12 @@ import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/common/Navbar';
 import HeroSection from '../components/landing/HeroSection';
-import FeatureCards from '../components/landing/FeatureCards';
+import EcosystemSection from '../components/landing/EcosystemSection';
 import WorkflowSection from '../components/landing/WorkflowSection';
+import EmergencyExperienceSection from '../components/landing/EmergencyExperienceSection';
+import FeatureCards from '../components/landing/FeatureCards';
+import SecurityTrustSection from '../components/landing/SecurityTrustSection';
+import ImpactStakeholdersSection from '../components/landing/ImpactStakeholdersSection';
 import Footer from '../components/common/Footer';
 import { useAuth } from '../context/AuthContext';
 
@@ -15,6 +19,10 @@ export default function LandingPage() {
     if (!isLoading && isAuthenticated) {
       if (user?.role === 'admin') {
         navigate('/admin', { replace: true });
+      } else if (user?.role === 'driver') {
+        navigate('/driver-portal', { replace: true });
+      } else if (user?.role === 'provider' || user?.role === 'paramedic') {
+        navigate('/provider-portal', { replace: true });
       } else {
         navigate('/dashboard', { replace: true });
       }
@@ -41,8 +49,12 @@ export default function LandingPage() {
       <Navbar />
       <main className="flex-1">
         <HeroSection />
-        <FeatureCards />
+        <EcosystemSection />
         <WorkflowSection />
+        <EmergencyExperienceSection />
+        <FeatureCards />
+        <SecurityTrustSection />
+        <ImpactStakeholdersSection />
       </main>
       <Footer />
     </div>

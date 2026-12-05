@@ -29,7 +29,7 @@ const getPrescription = catchAsync(async (req, res) => {
 });
 
 const createPrescription = catchAsync(async (req, res) => {
-  const { doctorName, medications, date } = req.body;
+  const { doctorName, diagnosis, notes, status, medications, date } = req.body;
 
   if (!doctorName) {
     throw new AppError('Doctor name is required.', 400);
@@ -44,10 +44,22 @@ const createPrescription = catchAsync(async (req, res) => {
     }
   }
 
+  const normalizedMeds = Array.isArray(parsedMedications)
+    ? parsedMedications.map((m) => ({
+        ...m,
+        duration: m.duration || 'Ongoing',
+        dosage: m.dosage || 'As directed',
+        frequency: m.frequency || 'Daily',
+      }))
+    : [];
+
   const prescription = await Prescription.create({
     userId: req.user.userId,
     doctorName,
-    medications: Array.isArray(parsedMedications) ? parsedMedications : [],
+    diagnosis,
+    notes,
+    status: status === 'completed' ? 'completed' : 'active',
+    medications: normalizedMeds,
     date: date || Date.now(),
   });
 
@@ -55,10 +67,13 @@ const createPrescription = catchAsync(async (req, res) => {
 });
 
 const updatePrescription = catchAsync(async (req, res) => {
-  const { doctorName, medications, date } = req.body;
+  const { doctorName, diagnosis, notes, status, medications, date } = req.body;
 
   const updateFields = {};
   if (doctorName !== undefined) updateFields.doctorName = doctorName;
+  if (diagnosis !== undefined) updateFields.diagnosis = diagnosis;
+  if (notes !== undefined) updateFields.notes = notes;
+  if (status === 'active' || status === 'completed') updateFields.status = status;
   if (date !== undefined) updateFields.date = date;
   if (medications !== undefined) {
     let parsedMedications = medications;
@@ -70,7 +85,12 @@ const updatePrescription = catchAsync(async (req, res) => {
       }
     }
     updateFields.medications = Array.isArray(parsedMedications)
-      ? parsedMedications
+      ? parsedMedications.map((m) => ({
+          ...m,
+          duration: m.duration || 'Ongoing',
+          dosage: m.dosage || 'As directed',
+          frequency: m.frequency || 'Daily',
+        }))
       : [];
   }
 
