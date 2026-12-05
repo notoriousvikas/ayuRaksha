@@ -15,7 +15,7 @@ import {
   recordEmergencyEvent,
 } from './services/emergency-state.service.js';
 import { findEligibleAmbulances } from './services/matching.service.js';
-import { notifyEmergencyContacts } from './services/notification.service.js';
+import { notifyEmergencyContacts, sendPushToUser } from './services/notification.service.js';
 import {
   verifyEmergencyArrival,
   getEmergencyMedicalHandoff,
@@ -248,7 +248,7 @@ const createSOS = catchAsync(async (req, res) => {
         },
       });
 
-      // Broadcast dispatch request to each verified provider room
+      // Broadcast dispatch request to each verified provider room & send FCM push
       for (const offer of offers) {
         emitProviderEvent(offer.providerId, 'provider:emergency_request', {
           emergencyId: emergency.emergencyId,
@@ -260,6 +260,20 @@ const createSOS = catchAsync(async (req, res) => {
           distanceMeters: offer.distanceMeters,
           requestedAt: emergency.createdAt,
         });
+
+        const matchedEntry = matches.find(
+          (m) => m.provider._id.toString() === offer.providerId.toString()
+        );
+        if (matchedEntry?.provider?.ownerUserId) {
+          sendPushToUser(matchedEntry.provider.ownerUserId, {
+            title: `🚨 New Emergency Dispatch (${emergency.emergencyType})`,
+            body: `Emergency ${emergency.emergencyId} requires ${emergency.requiredAmbulanceType} ambulance.`,
+            data: {
+              emergencyId: emergency.emergencyId,
+              type: 'PROVIDER_EMERGENCY_REQUEST',
+            },
+          }).catch(() => {});
+        }
       }
     } else {
       emergency.status = 'NO_PROVIDER_AVAILABLE';
@@ -291,12 +305,25 @@ const createSOS = catchAsync(async (req, res) => {
     });
   }
 
-  // 8. Notify consented family emergency contacts
+  // 8. Notify consented family emergency contacts + send confirmation push to patient's registered devices
   const familyNotifications = await notifyEmergencyContacts({
     emergency,
     patient,
     eventTrigger: 'SOS_CREATED',
   });
+
+  sendPushToUser(patientId, {
+    title: `🚨 SOS Active (${emergency.emergencyId})`,
+    body:
+      matchedProvidersCount > 0
+        ? `Emergency request logged. ${matchedProvidersCount} verified ambulance provider(s) notified.`
+        : `Emergency request logged (${emergency.status}). Family contacts alerted.`,
+    data: {
+      emergencyId: emergency.emergencyId,
+      status: emergency.status,
+      trackingLink: `/emergency-sos/${emergency.emergencyId}`,
+    },
+  }).catch(() => {});
 
   emitEmergencyEvent(emergency.emergencyId, 'emergency:status_updated', {
     status: emergency.status,
@@ -675,6 +702,16 @@ const verifyArrivalController = catchAsync(async (req, res) => {
     eventTrigger: 'AMBULANCE_ARRIVED',
   });
 
+  sendPushToUser(updated.patientId, {
+    title: '📍 Ambulance Arrival Verified',
+    body: `Ambulance arrival has been verified on scene for ${updated.emergencyId}.`,
+    data: {
+      emergencyId: updated.emergencyId,
+      status: updated.status,
+      trackingLink: `/emergency-sos/${updated.emergencyId}`,
+    },
+  }).catch(() => {});
+
   res.status(200).json({
     status: 'success',
     message: 'Ambulance arrival verified. Medical handoff is now unlocked for authorized personnel.',
@@ -721,6 +758,83 @@ const revokeHandoffController = catchAsync(async (req, res) => {
   });
 });
 
+/**
+ * POST /api/emergency/fcm-token
+ * Register a device FCM push token for the authenticated user (patient, family, provider, driver).
+ */
+const registerFcmToken = catchAsync(async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  if (!token || token.length < 20) {
+    throw new AppError('A valid FCM registration token is required.', 400);
+  }
+
+  await User.updateOne(
+    { _id: req.user.userId },
+    { $addToSet: { fcmTokens: token } }
+  );
+
+  res.status(200).json({
+    status: 'success',
+    message: 'FCM push notification token registered.',
+  });
+});
+
+/**
+ * DELETE /api/emergency/fcm-token
+ * Unregister a device FCM push token (e.g. on logout).
+ */
+const unregisterFcmToken = catchAsync(async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  if (!token) {
+    throw new AppError('FCM token is required.', 400);
+  }
+
+  await User.updateOne(
+    { _id: req.user.userId },
+    { $pull: { fcmTokens: token } }
+  );
+
+  res.status(200).json({
+    status: 'success',
+    message: 'FCM push notification token removed.',
+  });
+});
+
+/**
+ * POST /api/emergency/fcm-test
+ * Send a test FCM push notification to the authenticated user's registered browser/device tokens.
+ */
+const sendTestFcmPush = catchAsync(async (req, res) => {
+  const result = await sendPushToUser(req.user.userId, {
+    title: '🔔 AyuRaksha FCM Push Connected',
+    body: 'Your browser is successfully receiving real Firebase Cloud Messaging emergency alerts.',
+    data: {
+      type: 'FCM_TEST',
+      trackingLink: '/emergency-sos',
+    },
+  });
+
+  if (result.skipped) {
+    throw new AppError(
+      `Test push skipped (${result.reason}). Make sure you clicked "Enable Push Alerts" first.`,
+      400
+    );
+  }
+
+  if (result.successCount === 0) {
+    throw new AppError(
+      'Firebase rejected all registered device tokens for this account. Click "Enable Push Alerts" to refresh your token.',
+      502
+    );
+  }
+
+  res.status(200).json({
+    status: 'success',
+    message: `Test push sent to ${result.successCount} registered device(s).`,
+    data: result,
+  });
+});
+
 export {
   createSOS,
   getEmergencyHistory,
@@ -732,4 +846,7 @@ export {
   verifyArrivalController,
   getMedicalHandoffController,
   revokeHandoffController,
+  registerFcmToken,
+  unregisterFcmToken,
+  sendTestFcmPush,
 };

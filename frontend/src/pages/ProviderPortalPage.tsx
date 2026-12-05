@@ -13,11 +13,13 @@ import {
   UserCheck,
   XCircle,
   FileHeart,
+  Bell,
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
 import { providerApi } from '../api/providers';
 import { emergencySosApi } from '../api/emergencySos';
+import { enableWebPushNotifications, getSavedFcmToken } from '../utils/fcm';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -49,6 +51,17 @@ export default function ProviderPortalPage() {
     assignedEmergencies: [],
   });
   const [handoffSummary, setHandoffSummary] = useState<any>(null);
+  const [pushEnabled, setPushEnabled] = useState(Boolean(getSavedFcmToken()));
+
+  const handleEnablePush = async () => {
+    const res = await enableWebPushNotifications();
+    if (res.ok) {
+      setPushEnabled(true);
+      toast.success('Dispatch Push Alerts Enabled', 'You will receive browser FCM alerts for incoming SOS requests.');
+    } else {
+      toast.error('Web Push Setup Needed', res.error || 'Could not enable push notifications.');
+    }
+  };
 
   // Registration form
   const [regForm, setRegForm] = useState({
@@ -281,14 +294,28 @@ export default function ProviderPortalPage() {
             </p>
           </div>
           {provider && (
-            <button
-              type="button"
-              onClick={loadProviderData}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Refresh
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleEnablePush}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold ${
+                  pushEnabled
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {pushEnabled ? 'FCM Push Active' : 'Enable Dispatch Alerts'}
+              </button>
+              <button
+                type="button"
+                onClick={loadProviderData}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Refresh
+              </button>
+            </div>
           )}
         </div>
 

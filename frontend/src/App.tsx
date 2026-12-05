@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import WebPushManager from './components/common/WebPushManager';
 
 // Phase 0, 1 & 2 Pages
 import LandingPage from './pages/LandingPage';
@@ -14,6 +15,7 @@ import EmergencyPublicPage from './pages/EmergencyPublicPage';
 import MedicalTimelinePage from './pages/MedicalTimelinePage';
 import PrescriptionsPage from './pages/PrescriptionsPage';
 import MedicalRecordsPage from './pages/MedicalRecordsPage';
+import ImagingScansPage from './pages/ImagingScansPage';
 import PranaSetuPage from './pages/PranaSetuPage';
 import DoctorChatPage from './pages/DoctorChatPage';
 import AdminPage from './pages/AdminPage';
@@ -53,6 +55,7 @@ export default function App() {
       <ErrorBoundary>
         <ToastProvider>
           <AuthProvider>
+            <WebPushManager />
             <Routes>
               {/* Home & Authentication */}
               <Route path="/" element={<HomeRoute />} />
@@ -79,6 +82,13 @@ export default function App() {
               <Route path="/medicalrecords" element={<MedicalRecordsPage />} />
               <Route path="/medical-records" element={<MedicalRecordsPage />} />
               <Route path="/records" element={<MedicalRecordsPage />} />
+
+              {/* Imaging & X-Ray Scans */}
+              <Route path="/imagingScans" element={<ImagingScansPage />} />
+              <Route path="/imagingscans" element={<ImagingScansPage />} />
+              <Route path="/imaging-scans" element={<ImagingScansPage />} />
+              <Route path="/imaging" element={<ImagingScansPage />} />
+              <Route path="/scans" element={<ImagingScansPage />} />
 
               {/* PranaSetu Emergency QR Access */}
               <Route path="/pranaSetu" element={<PranaSetuPage />} />

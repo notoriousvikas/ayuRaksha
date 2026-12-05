@@ -12,6 +12,8 @@ server/.env.*
 frontend/.env
 frontend/.env.local
 frontend/.env.*.local
+server/config/firebase-service-account.json
+*firebase-adminsdk*.json
 
 # Build Outputs
 dist/

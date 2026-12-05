@@ -28,6 +28,9 @@ router.get('/me/logs', verifyAuth, qrController.getEmergencyAccessLogs);
 // --- Patient SOS & Emergency Request Management Routes ---
 router.post('/sos', verifyAuth, sosRateLimiter, sosController.createSOS);
 router.get('/history', verifyAuth, sosController.getEmergencyHistory);
+router.post('/fcm-token', verifyAuth, sosController.registerFcmToken);
+router.delete('/fcm-token', verifyAuth, sosController.unregisterFcmToken);
+router.post('/fcm-test', verifyAuth, sosController.sendTestFcmPush);
 router.get('/track/:emergencyId', sosController.getEmergencyTrackingByToken);
 
 // Emergency-ID specific actions (registered before wildcard /:token)

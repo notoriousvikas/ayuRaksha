@@ -45,6 +45,10 @@ const emergencyContactSchema = new mongoose.Schema(
       email: { type: Boolean, default: true },
       push: { type: Boolean, default: true },
     },
+    fcmToken: {
+      type: String,
+      trim: true,
+    },
   },
   {
     timestamps: true,

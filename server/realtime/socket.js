@@ -70,7 +70,13 @@ function initSocketServer(httpServer, allowedOrigins = []) {
   const io = new Server(httpServer, {
     cors: {
       origin(origin, callback) {
-        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        if (
+          !origin ||
+          allowedOrigins.length === 0 ||
+          allowedOrigins.includes(origin) ||
+          (process.env.NODE_ENV !== 'production' &&
+            /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin))
+        ) {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed by Socket.IO CORS'));

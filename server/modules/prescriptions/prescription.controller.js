@@ -1,4 +1,8 @@
 import { Prescription } from './prescription.model.js';
+import { Chat } from '../chat/chat.model.js';
+import { callGroqChat } from '../../config/groq.js';
+import { buildPrescriptionAnalysisPrompt } from '../../services/prompts.service.js';
+import { buildRagContext } from '../../services/rag.service.js';
 import { AppError, catchAsync } from '../../middleware/error.middleware.js';
 
 const listPrescriptions = catchAsync(async (req, res) => {
@@ -92,9 +96,74 @@ const deletePrescription = catchAsync(async (req, res) => {
   res.status(204).end();
 });
 
-// AI prescription analysis is wired in Phase 3 (AI Assistant)
+/**
+ * Perform deep clinical analysis of a prescription report using Groq and RAG context.
+ * Automatically saves the analysis in the chat history for conversational memory.
+ */
 const analyzePrescription = catchAsync(async (req, res) => {
-  throw new AppError('AI prescription analysis will be enabled in Phase 3.', 501);
+  const { id } = req.params;
+  const userId = req.user.userId;
+
+  const prescription = await Prescription.findOne({
+    _id: id,
+    userId,
+  });
+
+  if (!prescription) {
+    throw new AppError('Prescription not found.', 404);
+  }
+
+  // Retrieve grounded RAG context
+  const ragContext = await buildRagContext({
+    userId,
+    targetPrescriptionId: prescription._id,
+  });
+
+  // Build structured clinical prompt
+  const groqMessages = buildPrescriptionAnalysisPrompt({
+    prescription,
+    patientProfile: ragContext.patientProfile,
+    activePrescriptions: ragContext.prescriptions,
+    medicalRecords: ragContext.records,
+    chatHistory: ragContext.chatHistory,
+  });
+
+  // Execute Groq model analysis
+  const groqResult = await callGroqChat({
+    messages: groqMessages,
+    temperature: 0.2,
+    maxTokens: 600,
+  });
+
+  // Record this analysis into Chat history so it feeds future RAG conversations
+  const chatEntry = await Chat.create({
+    userId,
+    role: 'assistant',
+    content: groqResult.content,
+    category: 'prescription_analysis',
+    referenceId: prescription._id,
+    referenceType: 'Prescription',
+    contextUsed: ragContext.contextUsed,
+    metadata: {
+      model: groqResult.model,
+      usage: groqResult.usage,
+      analyzedAt: new Date(),
+    },
+  });
+
+  res.status(200).json({
+    status: 'success',
+    data: {
+      prescriptionId: prescription._id,
+      doctorName: prescription.doctorName,
+      date: prescription.date,
+      medications: prescription.medications,
+      analysis: groqResult.content,
+      chatMessageId: chatEntry._id,
+      contextUsed: ragContext.contextUsed,
+      metadata: groqResult.usage,
+    },
+  });
 });
 
 export {

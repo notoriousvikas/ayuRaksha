@@ -139,6 +139,11 @@ const userSchema = new mongoose.Schema(
       diseases: { type: [String], default: [] },
       radiusKm: { type: Number, default: 25, min: 5, max: 100 },
     },
+    fcmTokens: {
+      type: [String],
+      default: [],
+      select: false,
+    },
   },
   {
     timestamps: true,

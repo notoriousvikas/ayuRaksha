@@ -121,4 +121,19 @@ export const emergencySosApi = {
     const res = await api.delete(`/emergency-contacts/${id}`);
     return res.data;
   },
+
+  registerFcmToken: async (token: string) => {
+    const res = await api.post('/emergency/fcm-token', { token });
+    return res.data;
+  },
+
+  unregisterFcmToken: async (token: string) => {
+    const res = await api.delete('/emergency/fcm-token', { data: { token } });
+    return res.data;
+  },
+
+  sendTestFcmPush: async () => {
+    const res = await api.post('/emergency/fcm-test');
+    return res.data;
+  },
 };

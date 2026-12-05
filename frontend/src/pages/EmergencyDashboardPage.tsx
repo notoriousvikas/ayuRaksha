@@ -23,6 +23,7 @@ import LiveEmergencyMap from '../components/emergency/LiveEmergencyMap';
 import SOSConfirmModal from '../components/emergency/SOSConfirmModal';
 import { emergencySosApi } from '../api/emergencySos';
 import { createEmergencySocket } from '../api/socket';
+import { enableWebPushNotifications, getSavedFcmToken } from '../utils/fcm';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -66,6 +67,47 @@ export default function EmergencyDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(Boolean(getSavedFcmToken()));
+  const [enablingPush, setEnablingPush] = useState(false);
+
+  const handleEnablePush = async () => {
+    setEnablingPush(true);
+    const res = await enableWebPushNotifications();
+    setEnablingPush(false);
+    if (res.ok) {
+      setPushEnabled(true);
+      toast.success('Push Alerts Enabled', 'This browser is now registered to receive FCM emergency alerts.');
+    } else {
+      toast.error('Web Push Setup Needed', res.error || 'Could not enable push notifications.');
+    }
+  };
+
+  const handleTestPush = async () => {
+    try {
+      const res = await emergencySosApi.sendTestFcmPush();
+      toast.success(
+        'FCM Test Push Accepted by Firebase',
+        `${res?.message || 'Push sent.'} If no Windows banner pops up, enable Google Chrome in Windows Settings → System → Notifications.`
+      );
+    } catch (err: any) {
+      toast.error('Test Push Failed', err.message || 'Could not send test push.');
+    }
+  };
+
+  const handleLinkContactFcm = async (contactId: string) => {
+    const token = getSavedFcmToken();
+    if (!token) {
+      toast.error('Enable Push First', 'Click "Enable Push Alerts" at the top first to get a browser FCM token.');
+      return;
+    }
+    try {
+      await emergencySosApi.updateContact(contactId, { fcmToken: token });
+      toast.success('Contact Linked to FCM', 'This emergency contact will now receive real FCM push alerts.');
+      loadHistoryAndContacts();
+    } catch (err: any) {
+      toast.error('Link Failed', err.message);
+    }
+  };
 
   // New emergency contact form
   const [contactForm, setContactForm] = useState({
@@ -150,9 +192,35 @@ export default function EmergencyDashboardPage() {
       setSocketConnected(false);
     });
 
-    socket.on('emergency:status_updated', () => {
+    socket.on('emergency:status_updated', (payload: any) => {
       loadSelectedDetail(selectedId);
       loadHistoryAndContacts();
+
+      if (payload?.status) {
+        const title = `AyuRaksha Emergency: ${String(payload.status).replace(/_/g, ' ')}`;
+        const body = payload.assignedProvider?.organizationName
+          ? `${payload.assignedProvider.organizationName} (${payload.assignedAmbulance?.vehicleNumber || 'Ambulance'}) confirmed for ${selectedId}.`
+          : `Emergency ${selectedId} status updated to ${String(payload.status).replace(/_/g, ' ')}.`;
+        toast.info(title, body);
+
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          navigator.serviceWorker?.ready
+            .then((reg) =>
+              reg.showNotification(title, {
+                body,
+                tag: `status-${selectedId}-${payload.status}`,
+                requireInteraction: true,
+              })
+            )
+            .catch(() => {
+              try {
+                new Notification(title, { body });
+              } catch {
+                // ignore
+              }
+            });
+        }
+      }
     });
 
     socket.on('emergency:ambulance_location', (payload: any) => {
@@ -273,7 +341,35 @@ export default function EmergencyDashboardPage() {
               Live emergency request status, verified ambulance tracking, and family notifications.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleEnablePush}
+              disabled={enablingPush}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                pushEnabled
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>
+                {enablingPush
+                  ? 'Enabling...'
+                  : pushEnabled
+                  ? 'FCM Push Active'
+                  : 'Enable Push Alerts'}
+              </span>
+            </button>
+            {pushEnabled && (
+              <button
+                type="button"
+                onClick={handleTestPush}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-trust-50 text-trust-700 border border-trust-200 hover:bg-trust-100 transition"
+              >
+                Test Push
+              </button>
+            )}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${
                 socketConnected
@@ -445,6 +541,9 @@ export default function EmergencyDashboardPage() {
                               <span className="font-bold text-slate-800">{n.recipientName}</span>{' '}
                               <span className="text-slate-500">({n.recipientPhone})</span>
                               <span className="ml-2 text-slate-400">{n.eventTrigger}</span>
+                              {n.status === 'FAILED' && n.errorMessage && (
+                                <div className="text-[11px] text-rose-600 mt-0.5">{n.errorMessage}</div>
+                              )}
                             </div>
                             <div className="flex items-center gap-2">
                               <span
@@ -575,16 +674,29 @@ export default function EmergencyDashboardPage() {
                       </div>
                       <div className="text-[11px] text-slate-400">
                         SOS Alerts: {c.notificationConsent ? 'Consented' : 'Opted out'}
+                        {c.fcmToken || c.email ? ' • FCM Ready' : ' • No FCM linked'}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteContact(c._id)}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
-                      title="Delete contact"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      {!c.fcmToken && (
+                        <button
+                          type="button"
+                          onClick={() => handleLinkContactFcm(c._id)}
+                          className="px-2 py-1 text-[10px] font-bold bg-trust-50 text-trust-700 border border-trust-200 rounded-lg hover:bg-trust-100"
+                          title="Link this browser's FCM token to this contact for testing"
+                        >
+                          Link FCM
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteContact(c._id)}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                        title="Delete contact"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -616,6 +728,13 @@ export default function EmergencyDashboardPage() {
                     className="px-3 py-2 text-xs rounded-xl border border-slate-300"
                   />
                 </div>
+                <input
+                  type="email"
+                  value={contactForm.email}
+                  onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                  placeholder="Email (optional — links FCM push if registered)"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                />
                 <label className="flex items-center gap-2 text-xs text-slate-600">
                   <input
                     type="checkbox"

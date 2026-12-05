@@ -13,7 +13,7 @@ import {
   atomicAcceptEmergency,
   findEligibleAmbulances,
 } from '../emergency/services/matching.service.js';
-import { notifyEmergencyContacts } from '../emergency/services/notification.service.js';
+import { notifyEmergencyContacts, sendPushToUser } from '../emergency/services/notification.service.js';
 import { isAuthorizedForProviderEmergency } from '../emergency/services/handoff.service.js';
 import { emitEmergencyEvent, emitProviderEvent } from '../../realtime/socket.js';
 import { AppError, catchAsync } from '../../middleware/error.middleware.js';
@@ -654,6 +654,17 @@ const acceptEmergencyRequest = catchAsync(async (req, res) => {
     extraMessage: `${provider.organizationName} (Vehicle ${ambulance.vehicleNumber}) has accepted.`,
   });
 
+  // Send live FCM push notification to the patient's browser/mobile devices
+  sendPushToUser(emergency.patientId, {
+    title: '🚑 Ambulance Confirmed!',
+    body: `${provider.organizationName} (${ambulance.vehicleNumber}, ${ambulance.ambulanceType}) accepted your emergency ${emergency.emergencyId}.`,
+    data: {
+      emergencyId: emergency.emergencyId,
+      status: 'ACCEPTED',
+      trackingLink: `/emergency-sos/${emergency.emergencyId}`,
+    },
+  }).catch(() => {});
+
   res.status(200).json({
     status: 'success',
     message: 'Emergency request accepted and ambulance atomically assigned.',
@@ -832,6 +843,40 @@ const updateEmergencyStatus = catchAsync(async (req, res) => {
     previousStatus,
     status: newStatus,
   });
+
+  const statusPushMessages = {
+    DISPATCHED: {
+      title: '🚑 Ambulance Dispatched',
+      body: `Your assigned ambulance has been dispatched for ${emergency.emergencyId}.`,
+    },
+    ON_THE_WAY: {
+      title: '🚑 Ambulance On The Way',
+      body: `Your ambulance is en route to your location for ${emergency.emergencyId}.`,
+    },
+    ARRIVED: {
+      title: '📍 Ambulance Has Arrived',
+      body: `The ambulance has arrived at the pickup location for ${emergency.emergencyId}.`,
+    },
+    PICKED_UP: {
+      title: '🏥 Patient Picked Up',
+      body: `Transport in progress for ${emergency.emergencyId}.`,
+    },
+    COMPLETED: {
+      title: '✅ Emergency Trip Completed',
+      body: `Emergency ${emergency.emergencyId} has been marked completed.`,
+    },
+  };
+
+  if (statusPushMessages[newStatus]) {
+    sendPushToUser(emergency.patientId, {
+      ...statusPushMessages[newStatus],
+      data: {
+        emergencyId: emergency.emergencyId,
+        status: newStatus,
+        trackingLink: `/emergency-sos/${emergency.emergencyId}`,
+      },
+    }).catch(() => {});
+  }
 
   if (newStatus === 'ARRIVED' || newStatus === 'COMPLETED') {
     const patient = await User.findById(emergency.patientId).select('name').lean();

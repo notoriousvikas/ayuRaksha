@@ -42,6 +42,7 @@ const createContact = catchAsync(async (req, res) => {
     isPrimary = false,
     notificationConsent = true,
     channels,
+    fcmToken,
   } = req.body;
 
   if (!contactName || !phone || !relationship) {
@@ -64,6 +65,7 @@ const createContact = catchAsync(async (req, res) => {
     isPrimary: Boolean(isPrimary),
     notificationConsent: Boolean(notificationConsent),
     channels: channels || { sms: true, email: Boolean(email), push: true },
+    fcmToken: fcmToken ? String(fcmToken).trim() : undefined,
   });
 
   await syncUserEmbeddedContacts(req.user.userId);
@@ -94,6 +96,7 @@ const updateContact = catchAsync(async (req, res) => {
     isPrimary,
     notificationConsent,
     channels,
+    fcmToken,
   } = req.body;
 
   if (isPrimary === true) {
@@ -110,6 +113,7 @@ const updateContact = catchAsync(async (req, res) => {
   if (isPrimary !== undefined) contact.isPrimary = Boolean(isPrimary);
   if (notificationConsent !== undefined) contact.notificationConsent = Boolean(notificationConsent);
   if (channels !== undefined) contact.channels = { ...contact.channels, ...channels };
+  if (fcmToken !== undefined) contact.fcmToken = String(fcmToken).trim() || undefined;
 
   await contact.save();
   await syncUserEmbeddedContacts(req.user.userId);

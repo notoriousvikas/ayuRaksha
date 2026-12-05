@@ -5,6 +5,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+config/firebase-service-account.json
+*firebase-adminsdk*.json
 
 # Scratch and Temporary Files
 scratch/

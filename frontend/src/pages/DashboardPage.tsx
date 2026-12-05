@@ -24,6 +24,7 @@ import EmergencyQRModal from '../components/dashboard/EmergencyQRModal';
 import ShareAccessModal from '../components/dashboard/ShareAccessModal';
 import PatientConsultationQRModal from '../components/dashboard/PatientConsultationQRModal';
 import DoctorDashboardView from '../components/dashboard/DoctorDashboardView';
+import AiChatAssistantDrawer from '../components/dashboard/AiChatAssistantDrawer';
 import EditProfileModal from '../components/profile/EditProfileModal';
 import SOSConfirmModal from '../components/emergency/SOSConfirmModal';
 import { useAuth } from '../context/AuthContext';
@@ -62,6 +63,8 @@ export default function DashboardPage({
   const [patientQrOpen, setPatientQrOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [sosModalOpen, setSosModalOpen] = useState(false);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [aiReferenceRecord, setAiReferenceRecord] = useState<MedicalRecord | null>(null);
 
   useEffect(() => {
     setActiveView(defaultView);
@@ -252,6 +255,10 @@ export default function DashboardPage({
           onOpenUpload={() => setUploadModalOpen(true)}
           onOpenShare={() => setShareModalOpen(true)}
           onOpenEmergency={() => setEmergencyModalOpen(true)}
+          onOpenAiAssistant={() => {
+            setAiReferenceRecord(null);
+            setAiDrawerOpen(true);
+          }}
           onOpenPatientQR={() => setPatientQrOpen(true)}
         />
 
@@ -399,6 +406,11 @@ export default function DashboardPage({
         isOpen={!!selectedRecord}
         onClose={() => setSelectedRecord(null)}
         record={selectedRecord}
+        onOpenAiChat={(rec) => {
+          setSelectedRecord(null);
+          setAiReferenceRecord(rec);
+          setAiDrawerOpen(true);
+        }}
         onRecordUpdated={(updated) => {
           setRecords((prev) =>
             prev.map((item) => (item._id === updated._id ? updated : item))
@@ -439,6 +451,12 @@ export default function DashboardPage({
         onSOSCreated={(emergencyId) => {
           navigate(`/emergency-sos/${emergencyId}`);
         }}
+      />
+
+      <AiChatAssistantDrawer
+        isOpen={aiDrawerOpen}
+        onClose={() => setAiDrawerOpen(false)}
+        referenceRecord={aiReferenceRecord}
       />
     </div>
   );
