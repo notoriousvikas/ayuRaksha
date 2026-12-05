@@ -16,6 +16,7 @@ import MedicalTimelinePage from './pages/MedicalTimelinePage';
 import PrescriptionsPage from './pages/PrescriptionsPage';
 import MedicalRecordsPage from './pages/MedicalRecordsPage';
 import ImagingScansPage from './pages/ImagingScansPage';
+import JagrutiAlertsPage from './pages/JagrutiAlertsPage';
 import PranaSetuPage from './pages/PranaSetuPage';
 import DoctorChatPage from './pages/DoctorChatPage';
 import AdminPage from './pages/AdminPage';
@@ -91,6 +92,13 @@ export default function App() {
               <Route path="/imaging-scans" element={<ImagingScansPage />} />
               <Route path="/imaging" element={<ImagingScansPage />} />
               <Route path="/scans" element={<ImagingScansPage />} />
+
+              {/* Jagruti Community Health & Risk Alerts */}
+              <Route path="/jagrutiAlerts" element={<JagrutiAlertsPage />} />
+              <Route path="/jagrutialerts" element={<JagrutiAlertsPage />} />
+              <Route path="/jagruti-alerts" element={<JagrutiAlertsPage />} />
+              <Route path="/jagruti" element={<JagrutiAlertsPage />} />
+              <Route path="/alerts" element={<JagrutiAlertsPage />} />
 
               {/* PranaSetu Emergency QR Access */}
               <Route path="/pranaSetu" element={<PranaSetuPage />} />

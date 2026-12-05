@@ -15,6 +15,7 @@ import consultationRoutes from './modules/consultations/consultation.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import aiRoutes from './modules/ai/ai.routes.js';
 import chatRoutes from './modules/chat/chat.routes.js';
+import hotspotRoutes from './modules/hotspot/hotspot.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -50,7 +51,7 @@ app.use((err, req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', phase: 3, service: 'ayuraksha-server' });
+  res.json({ status: 'ok', phase: 4, service: 'ayuraksha-server' });
 });
 
 app.use('/uploads', express.static('uploads'));
@@ -68,6 +69,7 @@ app.use('/api/consultations', consultationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/jagruti', hotspotRoutes);
 // Direct shortcut so scanned physical QR codes can hit /emergency/:token
 app.use('/emergency', emergencyRoutes);
 

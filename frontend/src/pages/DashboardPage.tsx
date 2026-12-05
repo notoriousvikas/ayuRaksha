@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Ambulance,
+  Radio,
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
@@ -25,6 +26,8 @@ import ShareAccessModal from '../components/dashboard/ShareAccessModal';
 import PatientConsultationQRModal from '../components/dashboard/PatientConsultationQRModal';
 import DoctorDashboardView from '../components/dashboard/DoctorDashboardView';
 import AiChatAssistantDrawer from '../components/dashboard/AiChatAssistantDrawer';
+import AreaHealthMonitoringView from '../components/dashboard/AreaHealthMonitoringView';
+import QuickSymptomReportModal from '../components/dashboard/QuickSymptomReportModal';
 import EditProfileModal from '../components/profile/EditProfileModal';
 import SOSConfirmModal from '../components/emergency/SOSConfirmModal';
 import { useAuth } from '../context/AuthContext';
@@ -35,7 +38,7 @@ import { timelineApi } from '../api/timeline';
 import { MedicalRecord, Prescription, TimelineEvent, User } from '../types';
 
 interface DashboardPageProps {
-  defaultView?: 'grid' | 'prescriptions' | 'timeline';
+  defaultView?: 'grid' | 'prescriptions' | 'timeline' | 'area-alerts';
   defaultTab?: string;
   defaultEmergencyOpen?: boolean;
 }
@@ -49,7 +52,7 @@ export default function DashboardPage({
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [activeView, setActiveView] = useState<'grid' | 'prescriptions' | 'timeline'>(defaultView);
+  const [activeView, setActiveView] = useState<'grid' | 'prescriptions' | 'timeline' | 'area-alerts'>(defaultView);
   const [categoryFilter, setCategoryFilter] = useState<string>(defaultTab);
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -65,6 +68,7 @@ export default function DashboardPage({
   const [sosModalOpen, setSosModalOpen] = useState(false);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [aiReferenceRecord, setAiReferenceRecord] = useState<MedicalRecord | null>(null);
+  const [symptomModalOpen, setSymptomModalOpen] = useState(false);
 
   useEffect(() => {
     setActiveView(defaultView);
@@ -298,16 +302,36 @@ export default function DashboardPage({
               <Activity className="w-4 h-4" />
               Timeline ({timelineEvents.length})
             </button>
+            <button
+              onClick={() => setActiveView('area-alerts')}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+                activeView === 'area-alerts'
+                  ? 'bg-trust-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Radio className="w-4 h-4" />
+              Jagruti Alerts
+            </button>
           </div>
 
-          <button
-            onClick={loadVaultData}
-            disabled={loadingData}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSymptomModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition"
+            >
+              <Radio className="w-3.5 h-3.5" />
+              Report Symptoms
+            </button>
+            <button
+              onClick={loadVaultData}
+              disabled={loadingData}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Active View Content */}
@@ -381,6 +405,13 @@ export default function DashboardPage({
                 prev.map((item) => (item._id === updated._id ? updated : item))
               )
             }
+          />
+        ) : activeView === 'area-alerts' ? (
+          <AreaHealthMonitoringView
+            onOpenAiChat={() => {
+              setAiReferenceRecord(null);
+              setAiDrawerOpen(true);
+            }}
           />
         ) : (
           <MedicalTimeline
@@ -457,6 +488,11 @@ export default function DashboardPage({
         isOpen={aiDrawerOpen}
         onClose={() => setAiDrawerOpen(false)}
         referenceRecord={aiReferenceRecord}
+      />
+
+      <QuickSymptomReportModal
+        isOpen={symptomModalOpen}
+        onClose={() => setSymptomModalOpen(false)}
       />
     </div>
   );
