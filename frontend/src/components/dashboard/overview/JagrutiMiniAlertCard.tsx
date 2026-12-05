@@ -79,9 +79,13 @@ const OSM_MINI_STYLE: maplibregl.StyleSpecification = {
   sources: {
     osm: {
       type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tiles: [
+        'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+        'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+        'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+      ],
       tileSize: 256,
-      attribution: '&copy; OSM',
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
     },
   },
   layers: [
@@ -90,7 +94,7 @@ const OSM_MINI_STYLE: maplibregl.StyleSpecification = {
       type: 'raster',
       source: 'osm',
       minzoom: 0,
-      maxzoom: 18,
+      maxzoom: 19,
     },
   ],
 };
@@ -254,11 +258,8 @@ export default function JagrutiMiniAlertCard({
         attributionControl: false,
       });
 
-      map.on('error', () => {
-        setMapFailed(true);
-      });
-
       map.on('style.load', () => {
+        map.resize();
         if (!map.getSource('jagruti-mini-hexes')) {
           map.addSource('jagruti-mini-hexes', {
             type: 'geojson',
@@ -414,11 +415,11 @@ export default function JagrutiMiniAlertCard({
           </div>
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-extrabold text-navy-900 truncate">
-              AyuRaksha Jagruti &ndash; Health Alerts Around You
+              AyuRaksha Jagruti
             </h3>
             <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
               <MapPin className="w-3 h-3 text-trust-600 shrink-0" />
-              <span>{areaLabel}</span>
+              <span className="truncate">Health Alerts &middot; {areaLabel}</span>
             </p>
           </div>
         </div>
@@ -487,13 +488,13 @@ export default function JagrutiMiniAlertCard({
           </div>
         </div>
       ) : (
-        <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch">
-          {/* Compact Mini-Map */}
-          <div className="sm:col-span-5 relative min-h-[160px] rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-100">
-            {!mapFailed && hotspots.length > 0 ? (
-              <div ref={mapContainerRef} className="w-full h-full min-h-[160px]" />
+        <div className="flex-1 flex flex-col justify-between gap-3.5">
+          {/* Full-Width Compact Mini-Map */}
+          <div className="relative w-full h-36 rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-100 shrink-0">
+            {!mapFailed ? (
+              <div ref={mapContainerRef} className="w-full h-full" />
             ) : (
-              <div className="w-full h-full min-h-[160px] bg-gradient-to-br from-sky-50 via-slate-50 to-teal-50 flex items-center justify-center relative">
+              <div className="w-full h-full bg-gradient-to-br from-sky-50 via-slate-50 to-teal-50 flex items-center justify-center relative">
                 <div
                   className="w-24 h-24 rounded-full opacity-25 animate-pulse-slow"
                   style={{ backgroundColor: sevMeta.color }}
@@ -507,22 +508,22 @@ export default function JagrutiMiniAlertCard({
             )}
 
             {primaryAdvisory.isSampleData && (
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 border border-indigo-200 text-[9px] font-bold text-indigo-700 shadow-xs">
+              <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 border border-indigo-200 text-[10px] font-bold text-indigo-700 shadow-xs">
                 Sample Data
               </span>
             )}
           </div>
 
           {/* Clean Readable Summary */}
-          <div className="sm:col-span-7 flex flex-col justify-between gap-2.5">
+          <div className="flex-1 flex flex-col justify-between gap-3">
             <div className="space-y-1.5">
-              <div className="flex items-start justify-between gap-2">
-                <h4 className="text-sm font-extrabold text-navy-900 flex items-center gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-extrabold text-navy-900 flex items-center gap-1.5 min-w-0">
                   <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-                  <span>{primaryAdvisory.disease}</span>
+                  <span className="truncate">{primaryAdvisory.disease}</span>
                 </h4>
                 {primaryAdvisory.caseCountRange && (
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700 shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-bold text-slate-700 shrink-0 whitespace-nowrap">
                     {primaryAdvisory.caseCountRange} cases
                   </span>
                 )}
@@ -547,16 +548,16 @@ export default function JagrutiMiniAlertCard({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
-              <span className="inline-flex items-center gap-1 text-slate-400">
-                <Clock className="w-3 h-3" />
-                {formatUpdatedTime(primaryAdvisory.lastUpdatedAt)}
+            <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{formatUpdatedTime(primaryAdvisory.lastUpdatedAt)}</span>
               </span>
 
               <button
                 type="button"
                 onClick={() => navigate('/jagrutiAlerts')}
-                className="inline-flex items-center gap-1 font-extrabold text-trust-600 hover:text-trust-700 transition"
+                className="inline-flex items-center gap-1 font-extrabold text-trust-600 hover:text-trust-700 transition whitespace-nowrap shrink-0"
               >
                 <span>View Jagruti Alerts</span>
                 <ArrowRight className="w-3.5 h-3.5" />

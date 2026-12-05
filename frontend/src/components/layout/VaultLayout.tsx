@@ -452,7 +452,7 @@ export default function VaultLayout({
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-12">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-12">
         <div className="flex items-start gap-6">
           {/* Desktop Left Sidebar */}
           <aside className="hidden lg:flex flex-col w-72 shrink-0 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sticky top-24 max-h-[calc(100vh-7rem)] overflow-hidden">
