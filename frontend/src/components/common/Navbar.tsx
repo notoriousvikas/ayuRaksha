@@ -25,9 +25,14 @@ export default function Navbar() {
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const avatarRef = useRef<HTMLDivElement>(null);
 
+  const isProviderRole =
+    user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic';
+
   const homeDestination = isAuthenticated
     ? user?.role === 'admin'
       ? '/admin'
+      : isProviderRole
+      ? '/provider-portal'
       : '/dashboard'
     : '/';
 
@@ -53,6 +58,8 @@ export default function Navbar() {
 
   const roleColor = user?.role === 'admin'
     ? 'bg-purple-100 text-purple-800'
+    : isProviderRole
+    ? 'bg-red-100 text-red-800'
     : user?.role === 'doctor'
     ? 'bg-teal-100 text-teal-800'
     : 'bg-trust-100 text-trust-800';
@@ -80,36 +87,65 @@ export default function Navbar() {
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-8">
             {isAuthenticated ? (
-              <>
-                <Link
-                  to={user?.role === 'admin' ? '/admin' : '/dashboard'}
-                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
-                >
-                  <span>{user?.role === 'admin' ? 'Admin Portal' : 'Dashboard'}</span>
-                  {user?.role === 'admin' && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-purple-100 text-purple-700 rounded-md">
-                      Admin
+              isProviderRole ? (
+                <>
+                  <Link
+                    to="/provider-portal"
+                    className="text-sm font-bold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5"
+                  >
+                    <span>Ambulance Dispatch Portal</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-red-100 text-red-700 rounded-md">
+                      Provider
                     </span>
+                  </Link>
+                  <Link
+                    to="/shared-portal"
+                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                  >
+                    <span>Emergency QR Scan</span>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to={user?.role === 'admin' ? '/admin' : '/dashboard'}
+                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                  >
+                    <span>{user?.role === 'admin' ? 'Admin Portal' : 'Dashboard'}</span>
+                    {user?.role === 'admin' && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-purple-100 text-purple-700 rounded-md">
+                        Admin
+                      </span>
+                    )}
+                  </Link>
+                  <Link
+                    to="/consultations"
+                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                  >
+                    <MessageSquare className="w-4 h-4 text-trust-600" />
+                    <span>{user?.role === 'doctor' ? 'Patient Consults' : 'Doctor Chat'}</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-trust-100 text-trust-700 rounded-md">
+                      Live
+                    </span>
+                  </Link>
+                  {user?.role === 'patient' && (
+                    <Link
+                      to="/emergency-sos"
+                      className="text-sm font-bold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>Emergency SOS</span>
+                      <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                    </Link>
                   )}
-                </Link>
-                <Link
-                  to="/consultations"
-                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
-                >
-                  <MessageSquare className="w-4 h-4 text-trust-600" />
-                  <span>{user?.role === 'doctor' ? 'Patient Consults' : 'Doctor Chat'}</span>
-                  <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-trust-100 text-trust-700 rounded-md">
-                    Live
-                  </span>
-                </Link>
-                <Link
-                  to="/shared-portal"
-                  className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
-                >
-                  <span>Emergency Portal</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-trust-600" />
-                </Link>
-              </>
+                  <Link
+                    to="/shared-portal"
+                    className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5"
+                  >
+                    <span>Emergency Portal</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-trust-600" />
+                  </Link>
+                </>
+              )
             ) : (
               <>
                 <Link to="/" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors">
@@ -124,6 +160,10 @@ export default function Navbar() {
                 <Link to="/shared-portal" className="text-sm font-semibold text-slate-600 hover:text-trust-600 transition-colors flex items-center gap-1.5">
                   <span>Doctor Portal</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-trust-600" />
+                </Link>
+                <Link to="/auth?role=provider" className="text-sm font-bold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5">
+                  <span>Ambulance Portal</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
                 </Link>
               </>
             )}
@@ -142,11 +182,17 @@ export default function Navbar() {
             {isAuthenticated ? (
               <div className="flex items-center gap-3">
                 <Link
-                  to={user?.role === 'admin' ? '/admin' : '/dashboard'}
+                  to={homeDestination}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-trust-600 text-white font-semibold text-sm hover:bg-trust-700 transition shadow-sm hover:shadow"
                 >
                   <Activity className="w-4 h-4" />
-                  <span>{user?.role === 'admin' ? 'Admin Portal' : 'My Vault'}</span>
+                  <span>
+                    {user?.role === 'admin'
+                      ? 'Admin Portal'
+                      : isProviderRole
+                      ? 'Ambulance Portal'
+                      : 'My Vault'}
+                  </span>
                 </Link>
 
                 {/* Avatar dropdown */}

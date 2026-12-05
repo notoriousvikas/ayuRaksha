@@ -27,7 +27,7 @@ const register = catchAsync(async (req, res) => {
     throw new AppError('An account with this email already exists.', 409);
   }
 
-  const allowedRoles = ['patient', 'doctor', 'admin'];
+  const allowedRoles = ['patient', 'doctor', 'admin', 'provider', 'driver', 'paramedic'];
   const userRole = allowedRoles.includes(role) ? role : 'patient';
   const isDoctor = userRole === 'doctor';
   const isAdmin = userRole === 'admin';

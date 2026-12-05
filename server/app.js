@@ -7,6 +7,11 @@ import recordRoutes from './modules/records/record.routes.js';
 import prescriptionRoutes from './modules/prescriptions/prescription.routes.js';
 import timelineEventRoutes from './modules/timeline-events/timeline-event.routes.js';
 import emergencyRoutes from './modules/emergency/emergency.routes.js';
+import emergencyContactRoutes from './modules/emergency/emergency-contact.routes.js';
+import providerRoutes from './modules/providers/provider.routes.js';
+import appointmentRoutes from './modules/appointments/appointment.routes.js';
+import consultationRoutes from './modules/consultations/consultation.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -28,7 +33,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization'],
+  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization', 'Idempotency-Key'],
 }));
 
 app.use(express.json({ strict: false }));
@@ -42,7 +47,7 @@ app.use((err, req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', phase: 1, service: 'ayuraksha-server' });
+  res.json({ status: 'ok', phase: 2, service: 'ayuraksha-server' });
 });
 
 app.use('/uploads', express.static('uploads'));
@@ -52,6 +57,11 @@ app.use('/api/records', recordRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
 app.use('/api/timeline-events', timelineEventRoutes);
 app.use('/api/emergency', emergencyRoutes);
+app.use('/api/emergency-contacts', emergencyContactRoutes);
+app.use('/api/providers', providerRoutes);
+app.use('/api/appointments', appointmentRoutes);
+app.use('/api/consultations', consultationRoutes);
+app.use('/api/admin', adminRoutes);
 // Direct shortcut so scanned physical QR codes can hit /emergency/:token
 app.use('/emergency', emergencyRoutes);
 

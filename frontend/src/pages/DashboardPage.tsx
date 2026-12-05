@@ -8,6 +8,8 @@ import {
   QrCode,
   UploadCloud,
   RefreshCw,
+  ShieldAlert,
+  Ambulance,
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
@@ -20,7 +22,10 @@ import UploadRecordModal from '../components/dashboard/UploadRecordModal';
 import SplitRecordViewerModal from '../components/records/SplitRecordViewerModal';
 import EmergencyQRModal from '../components/dashboard/EmergencyQRModal';
 import ShareAccessModal from '../components/dashboard/ShareAccessModal';
+import PatientConsultationQRModal from '../components/dashboard/PatientConsultationQRModal';
+import DoctorDashboardView from '../components/dashboard/DoctorDashboardView';
 import EditProfileModal from '../components/profile/EditProfileModal';
+import SOSConfirmModal from '../components/emergency/SOSConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { recordsApi } from '../api/records';
@@ -54,7 +59,9 @@ export default function DashboardPage({
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
   const [emergencyModalOpen, setEmergencyModalOpen] = useState(defaultEmergencyOpen);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [patientQrOpen, setPatientQrOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [sosModalOpen, setSosModalOpen] = useState(false);
 
   useEffect(() => {
     setActiveView(defaultView);
@@ -73,11 +80,18 @@ export default function DashboardPage({
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       navigate('/auth', { replace: true });
+    } else if (!isLoading && user?.role === 'admin') {
+      navigate('/admin', { replace: true });
+    } else if (
+      !isLoading &&
+      (user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic')
+    ) {
+      navigate('/provider-portal', { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isAuthenticated, isLoading, user, navigate]);
 
   const loadVaultData = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || user?.role !== 'patient') return;
     setLoadingData(true);
     try {
       const [recRes, rxRes, tlRes] = await Promise.all([
@@ -93,13 +107,13 @@ export default function DashboardPage({
     } finally {
       setLoadingData(false);
     }
-  }, [isAuthenticated, toast]);
+  }, [isAuthenticated, user?.role, toast]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user?.role === 'patient') {
       loadVaultData();
     }
-  }, [isAuthenticated, loadVaultData]);
+  }, [isAuthenticated, user?.role, loadVaultData]);
 
   if (isLoading || !user) {
     return (
@@ -108,6 +122,18 @@ export default function DashboardPage({
         <p className="text-xs font-bold text-slate-500 tracking-wide uppercase">
           Loading AyuRaksha...
         </p>
+      </div>
+    );
+  }
+
+  if (user.role === 'doctor') {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Navbar />
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <DoctorDashboardView />
+        </main>
+        <Footer />
       </div>
     );
   }
@@ -133,7 +159,7 @@ export default function DashboardPage({
               Health Vault — {user.name}
             </h1>
             <p className="text-sm text-slate-500">
-              Manage your medical records, prescriptions, timeline, and PranaSetu Emergency QR.
+              Manage your medical records, prescriptions, consultations, and PranaSetu Emergency QR.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -161,6 +187,59 @@ export default function DashboardPage({
           </div>
         </div>
 
+        {/* Prominent Central Emergency SOS Section */}
+        <section
+          aria-label="Emergency SOS Assistance"
+          className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-red-600 via-red-600 to-rose-700 text-white p-5 sm:p-6 shadow-xl shadow-red-600/20 border border-red-500"
+        >
+          <div className="flex flex-col md:flex-row items-center justify-between gap-5">
+            <div className="flex items-center gap-4 text-center md:text-left">
+              <div className="relative flex items-center justify-center shrink-0">
+                <span className="absolute inline-flex h-16 w-16 rounded-full bg-white/30 animate-ping" />
+                <button
+                  type="button"
+                  onClick={() => setSosModalOpen(true)}
+                  aria-label="Trigger Emergency SOS"
+                  className="relative w-16 h-16 rounded-full bg-white text-red-600 font-black text-lg tracking-wider flex flex-col items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition focus:outline-none focus:ring-4 focus:ring-white/60"
+                >
+                  <ShieldAlert className="w-6 h-6 text-red-600" />
+                  <span className="text-[11px] leading-none font-black">SOS</span>
+                </button>
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider mb-1">
+                  <Ambulance className="w-3.5 h-3.5" />
+                  AyuRaksha Emergency Response
+                </div>
+                <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+                  Need Immediate Emergency Assistance?
+                </h2>
+                <p className="text-xs sm:text-sm text-red-100 mt-0.5">
+                  Press SOS to create a verified emergency request, notify consented family contacts, and match nearby verified ambulances.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSosModalOpen(true)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-red-700 font-extrabold text-sm hover:bg-red-50 active:scale-95 transition shadow-md"
+              >
+                <ShieldAlert className="w-5 h-5" />
+                <span>Send Emergency SOS</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/emergency-sos')}
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-red-800/60 hover:bg-red-800 text-white font-bold text-xs sm:text-sm border border-white/20 transition"
+              >
+                <span>Track / History</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* Stats & Quick Actions */}
         <OverviewStats
           recordsCount={records.length}
@@ -173,6 +252,7 @@ export default function DashboardPage({
           onOpenUpload={() => setUploadModalOpen(true)}
           onOpenShare={() => setShareModalOpen(true)}
           onOpenEmergency={() => setEmergencyModalOpen(true)}
+          onOpenPatientQR={() => setPatientQrOpen(true)}
         />
 
         {/* View Switcher */}
@@ -305,7 +385,7 @@ export default function DashboardPage({
 
       <Footer />
 
-      {/* Phase 1 Modals */}
+      {/* Modals */}
       <UploadRecordModal
         isOpen={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
@@ -340,12 +420,25 @@ export default function DashboardPage({
         user={user}
       />
 
+      <PatientConsultationQRModal
+        isOpen={patientQrOpen}
+        onClose={() => setPatientQrOpen(false)}
+      />
+
       <EditProfileModal
         isOpen={editProfileOpen}
         onClose={() => setEditProfileOpen(false)}
         user={user}
         onProfileUpdated={handleUserUpdated}
         onUpdateSuccess={handleUserUpdated}
+      />
+
+      <SOSConfirmModal
+        isOpen={sosModalOpen}
+        onClose={() => setSosModalOpen(false)}
+        onSOSCreated={(emergencyId) => {
+          navigate(`/emergency-sos/${emergencyId}`);
+        }}
       />
     </div>
   );

@@ -18,6 +18,7 @@ import {
   QrCode,
   CheckCircle2,
   ChevronLeft,
+  Ambulance,
 } from 'lucide-react';
 
 export default function AuthPage() {
@@ -29,8 +30,12 @@ export default function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>(
     searchParams.get('tab') === 'register' ? 'register' : 'login'
   );
-  const [role, setRole] = useState<'patient' | 'doctor'>(
-    searchParams.get('role') === 'doctor' ? 'doctor' : 'patient'
+  const [role, setRole] = useState<'patient' | 'doctor' | 'provider'>(
+    searchParams.get('role') === 'doctor'
+      ? 'doctor'
+      : searchParams.get('role') === 'provider'
+      ? 'provider'
+      : 'patient'
   );
   const [loading, setLoading] = useState(false);
   const [walletConnecting, setWalletConnecting] = useState(false);
@@ -52,13 +57,17 @@ export default function AuthPage() {
     else if (tabParam === 'login') setMode('login');
 
     const roleParam = searchParams.get('role');
-    if (roleParam === 'doctor' || roleParam === 'patient') setRole(roleParam);
+    if (roleParam === 'doctor' || roleParam === 'patient' || roleParam === 'provider') {
+      setRole(roleParam);
+    }
   }, [searchParams]);
 
   useEffect(() => {
     if (isAuthenticated) {
       if (user?.role === 'admin') navigate('/admin');
-      else navigate('/dashboard');
+      else if (user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic') {
+        navigate('/provider-portal');
+      } else navigate('/dashboard');
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -69,9 +78,15 @@ export default function AuthPage() {
     try {
       if (mode === 'login') {
         const res = await login(email, password);
-        toast.success('Welcome back!', 'Successfully authenticated to your medical vault.');
+        toast.success('Welcome back!', 'Successfully authenticated.');
         if (res?.user?.role === 'admin') {
           navigate('/admin');
+        } else if (
+          res?.user?.role === 'provider' ||
+          res?.user?.role === 'driver' ||
+          res?.user?.role === 'paramedic'
+        ) {
+          navigate('/provider-portal');
         } else {
           navigate('/dashboard');
         }
@@ -85,7 +100,7 @@ export default function AuthPage() {
           email,
           password,
           role,
-          age: age ? Number(age) : undefined,
+          age: role === 'patient' && age ? Number(age) : undefined,
           bloodGroup: role === 'patient' ? bloodGroup : undefined,
           allergies: role === 'patient' ? allergyList : [],
           specialization: role === 'doctor' ? specialization : undefined,
@@ -93,9 +108,20 @@ export default function AuthPage() {
         };
 
         const res = await register(registerPayload);
-        toast.success('Account Created', 'Your decentralized medical vault has been provisioned.');
+        toast.success(
+          'Account Created',
+          role === 'provider'
+            ? 'Ambulance Provider account created. Complete your organization verification inside the Ambulance Portal.'
+            : 'Your decentralized medical vault has been provisioned.'
+        );
         if (res?.user?.role === 'admin') {
           navigate('/admin');
+        } else if (
+          res?.user?.role === 'provider' ||
+          res?.user?.role === 'driver' ||
+          res?.user?.role === 'paramedic'
+        ) {
+          navigate('/provider-portal');
         } else {
           navigate('/dashboard');
         }
@@ -313,30 +339,42 @@ export default function AuthPage() {
               </div>
 
               {/* Role Selector Tabs */}
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 sm:p-1.5 bg-slate-100 rounded-xl sm:rounded-2xl mb-5">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1 sm:p-1.5 bg-slate-100 rounded-xl sm:rounded-2xl mb-5">
                 <button
                   type="button"
                   onClick={() => setRole('patient')}
-                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl transition ${
+                  className={`flex items-center justify-center gap-1.5 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-xl transition ${
                     role === 'patient'
                       ? 'bg-white text-navy-900 shadow-sm'
                       : 'text-slate-600 hover:text-navy-900'
                   }`}
                 >
-                  <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-trust-600 shrink-0" />
+                  <User className="w-3.5 h-3.5 text-trust-600 shrink-0" />
                   <span className="truncate">Patient Vault</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setRole('doctor')}
-                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl transition ${
+                  className={`flex items-center justify-center gap-1.5 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-xl transition ${
                     role === 'doctor'
                       ? 'bg-white text-navy-900 shadow-sm'
                       : 'text-slate-600 hover:text-navy-900'
                   }`}
                 >
-                  <Stethoscope className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-trust-600 shrink-0" />
+                  <Stethoscope className="w-3.5 h-3.5 text-trust-600 shrink-0" />
                   <span className="truncate">Doctor Portal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('provider')}
+                  className={`flex items-center justify-center gap-1.5 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-xl transition ${
+                    role === 'provider'
+                      ? 'bg-white text-red-700 shadow-sm'
+                      : 'text-slate-600 hover:text-red-700'
+                  }`}
+                >
+                  <Ambulance className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                  <span className="truncate">Ambulance Portal</span>
                 </button>
               </div>
 
@@ -479,6 +517,18 @@ export default function AuthPage() {
                         className="w-full px-3 py-2 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-trust-500 transition"
                       />
                     </div>
+                  </div>
+                )}
+
+                {mode === 'register' && role === 'provider' && (
+                  <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <Ambulance className="w-4 h-4 text-red-600 shrink-0" />
+                      <span>Dedicated Ambulance Provider Portal</span>
+                    </div>
+                    <p>
+                      After creating your account, you will be taken directly to the Ambulance Portal to submit organization licenses, register vehicles &amp; drivers, and await administrator verification.
+                    </p>
                   </div>
                 )}
 

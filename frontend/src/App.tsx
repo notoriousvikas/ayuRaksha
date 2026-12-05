@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
-// Phase 0 & Phase 1 Pages
+// Phase 0, 1 & 2 Pages
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
@@ -15,10 +15,15 @@ import MedicalTimelinePage from './pages/MedicalTimelinePage';
 import PrescriptionsPage from './pages/PrescriptionsPage';
 import MedicalRecordsPage from './pages/MedicalRecordsPage';
 import PranaSetuPage from './pages/PranaSetuPage';
+import DoctorChatPage from './pages/DoctorChatPage';
+import AdminPage from './pages/AdminPage';
+import EmergencyDashboardPage from './pages/EmergencyDashboardPage';
+import FamilyTrackingPage from './pages/FamilyTrackingPage';
+import ProviderPortalPage from './pages/ProviderPortalPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function HomeRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -32,6 +37,10 @@ function HomeRoute() {
   }
 
   if (isAuthenticated) {
+    if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+    if (user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic') {
+      return <Navigate to="/provider-portal" replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -76,10 +85,20 @@ export default function App() {
               <Route path="/pranasetu" element={<PranaSetuPage />} />
               <Route path="/prana-setu" element={<PranaSetuPage />} />
 
-              {/* Record Detail & Public/Shared Portals */}
+              {/* Consultations & Doctor-Patient Chat */}
+              <Route path="/consultations" element={<DoctorChatPage />} />
+              <Route path="/chat" element={<Navigate to="/consultations" replace />} />
+
+              {/* Record Detail, Portals & Admin */}
               <Route path="/records/:id" element={<RecordDetailPage />} />
               <Route path="/shared-portal" element={<SharedPortalPage />} />
               <Route path="/emergency/:token" element={<EmergencyPublicPage />} />
+              <Route path="/emergency-sos" element={<EmergencyDashboardPage />} />
+              <Route path="/emergency-sos/:emergencyId" element={<EmergencyDashboardPage />} />
+              <Route path="/emergency-track/:emergencyId" element={<FamilyTrackingPage />} />
+              <Route path="/provider-portal" element={<ProviderPortalPage />} />
+              <Route path="/ambulance-portal" element={<ProviderPortalPage />} />
+              <Route path="/admin" element={<AdminPage />} />
 
               {/* Catch-all 404 */}
               <Route path="*" element={<NotFoundPage />} />

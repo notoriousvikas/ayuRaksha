@@ -17,6 +17,11 @@ export default defineConfig({
         target: serverUrl,
         changeOrigin: true,
       },
+      '/socket.io': {
+        target: serverUrl,
+        ws: true,
+        changeOrigin: true,
+      },
     },
   },
 });
