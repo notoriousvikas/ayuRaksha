@@ -124,6 +124,7 @@ export default function JagrutiMiniAlertCard({
 
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
 
   const areaLabel =
     userLocation?.city ||
@@ -241,16 +242,21 @@ export default function JagrutiMiniAlertCard({
     [hotspots]
   );
 
+  const hexGeoJsonRef = useRef<any>(hexGeoJson);
+  hexGeoJsonRef.current = hexGeoJson;
+  const centroidGeoJsonRef = useRef<any>(centroidGeoJson);
+  centroidGeoJsonRef.current = centroidGeoJson;
+
   // Initialize compact MapLibre mini-map when hotspots are present
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current || !hasAlerts || mapFailed) return;
+    if (loading || !mapContainerRef.current || mapRef.current || !hasAlerts || mapFailed) return;
 
     try {
       const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: OSM_MINI_STYLE,
         center: mapCenter,
-        zoom: hotspots.length > 0 ? 10.5 : 9.5,
+        zoom: hotspotsRef.current.length > 0 ? 10.5 : 9.5,
         attributionControl: false,
       });
 
@@ -259,7 +265,7 @@ export default function JagrutiMiniAlertCard({
         if (!map.getSource('jagruti-mini-hexes')) {
           map.addSource('jagruti-mini-hexes', {
             type: 'geojson',
-            data: hexGeoJson,
+            data: hexGeoJsonRef.current,
           });
           map.addLayer({
             id: 'jagruti-mini-hex-fill',
@@ -308,7 +314,7 @@ export default function JagrutiMiniAlertCard({
         if (!map.getSource('jagruti-mini-centroids')) {
           map.addSource('jagruti-mini-centroids', {
             type: 'geojson',
-            data: centroidGeoJson,
+            data: centroidGeoJsonRef.current,
           });
           map.addLayer({
             id: 'jagruti-mini-pulse',
@@ -373,6 +379,8 @@ export default function JagrutiMiniAlertCard({
         map.on('mouseleave', 'jagruti-mini-hex-fill', () => {
           map.getCanvas().style.cursor = '';
         });
+
+        setMapReady(true);
       });
 
       mapRef.current = map;
@@ -381,22 +389,34 @@ export default function JagrutiMiniAlertCard({
     }
 
     return () => {
+      setMapReady(false);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
       }
     };
-  }, [hasAlerts, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading, hasAlerts, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Update GeoJSON sources when hotspots update
+  // Update GeoJSON sources when hotspots update or style finishes loading
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !mapReady) return;
     const hexSrc = map.getSource('jagruti-mini-hexes') as maplibregl.GeoJSONSource | undefined;
     if (hexSrc) hexSrc.setData(hexGeoJson);
     const centSrc = map.getSource('jagruti-mini-centroids') as maplibregl.GeoJSONSource | undefined;
     if (centSrc) centSrc.setData(centroidGeoJson);
-  }, [hexGeoJson, centroidGeoJson]);
+  }, [mapReady, hexGeoJson, centroidGeoJson]);
+
+  // Keep map centered on active hotspot / user location when data updates
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    map.easeTo({
+      center: mapCenter,
+      zoom: hotspots.length > 0 ? 10.5 : 9.5,
+      duration: 400,
+    });
+  }, [mapReady, mapCenter, hotspots.length]);
 
   const sevMeta =
     SEVERITY_META[primaryAdvisory?.severity || 'moderate'] || SEVERITY_META.moderate;
