@@ -1,0 +1,33 @@
+{
+  "name": "ayuraksha-server",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test:ai": "node test-ai-integration.js",
+    "ai:start": "cd ../ai-service && .venv\\Scripts\\uvicorn app.main:app --reload --port 8000"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cloudinary": "^2.5.1",
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
+    "groq-sdk": "^0.15.0",
+    "h3-js": "^4.5.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.9.5",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  },
+  "author": "vikas",
+  "license": "ISC",
+  "description": ""
+}

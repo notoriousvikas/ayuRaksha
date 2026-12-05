@@ -1,0 +1,1 @@
+ai-service/**/*.py linguist-language=Python linguist-detectable -linguist-generated -linguist-documentation -linguist-vendored
