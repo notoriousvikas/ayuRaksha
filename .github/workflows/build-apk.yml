@@ -19,13 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: sos-apk/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
+      - run: npm install
       - run: npx expo prebuild --platform android --no-install
       - run: ./gradlew assembleRelease --no-daemon
         working-directory: sos-apk/android
