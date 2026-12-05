@@ -3,6 +3,10 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import userRoutes from './modules/users/user.routes.js';
+import recordRoutes from './modules/records/record.routes.js';
+import prescriptionRoutes from './modules/prescriptions/prescription.routes.js';
+import timelineEventRoutes from './modules/timeline-events/timeline-event.routes.js';
+import emergencyRoutes from './modules/emergency/emergency.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -38,10 +42,18 @@ app.use((err, req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', phase: 0, service: 'ayuraksha-server' });
+  res.json({ status: 'ok', phase: 1, service: 'ayuraksha-server' });
 });
 
+app.use('/uploads', express.static('uploads'));
+
 app.use('/api/users', userRoutes);
+app.use('/api/records', recordRoutes);
+app.use('/api/prescriptions', prescriptionRoutes);
+app.use('/api/timeline-events', timelineEventRoutes);
+app.use('/api/emergency', emergencyRoutes);
+// Direct shortcut so scanned physical QR codes can hit /emergency/:token
+app.use('/emergency', emergencyRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found.' });
