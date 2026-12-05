@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     # Networking
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+    ALLOWED_ORIGINS: Union[List[str], str] = ["*"]
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def parse_allowed_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        """Convert comma-separated origins string to a list of stripped origins."""
+        if isinstance(v, str):
+            origins = [origin.strip() for origin in v.split(",") if origin.strip()]
+            return origins or ["*"]
+        return [origin.strip() for origin in v if origin.strip()] or ["*"]
 
     # Model Settings
     # TorchXRayVision pretrained weight name (e.g., 'densenet121-res224-all')

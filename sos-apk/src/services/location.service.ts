@@ -4,6 +4,28 @@ import { Coordinates, ResolvedLocation } from '../types';
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
+async function attachAddress(base: ResolvedLocation): Promise<ResolvedLocation> {
+  try {
+    const addresses = await Location.reverseGeocodeAsync({
+      latitude: base.latitude,
+      longitude: base.longitude,
+    });
+    if (addresses.length > 0) {
+      const addr = addresses[0];
+      const parts = [addr.name, addr.street, addr.district, addr.city, addr.region]
+        .filter(Boolean)
+        .slice(0, 4);
+      base.formattedAddress = parts.join(', ');
+      base.city = addr.city || addr.subregion || undefined;
+      base.state = addr.region || undefined;
+      base.postalCode = addr.postalCode || undefined;
+    }
+  } catch {
+    // Reverse geocoding can fail offline; coordinates remain valid
+  }
+  return base;
+}
+
 export const locationService = {
   async getPermissionStatus(): Promise<PermissionState> {
     const { status } = await Location.getForegroundPermissionsAsync();
@@ -26,6 +48,27 @@ export const locationService = {
     }
   },
 
+  async getLastKnownLocation(): Promise<ResolvedLocation | null> {
+    try {
+      const status = await this.getPermissionStatus();
+      if (status !== 'granted') return null;
+      const last = await Location.getLastKnownPositionAsync({
+        maxAge: 180000,
+      });
+      if (!last) return null;
+      return {
+        latitude: last.coords.latitude,
+        longitude: last.coords.longitude,
+        accuracy: last.coords.accuracy,
+        heading: last.coords.heading,
+        speed: last.coords.speed,
+        timestamp: last.timestamp,
+      };
+    } catch {
+      return null;
+    }
+  },
+
   async getCurrentLocation(): Promise<ResolvedLocation> {
     const status = await this.getPermissionStatus();
     if (status !== 'granted') {
@@ -37,9 +80,17 @@ export const locationService = {
       throw new Error('LOCATION_SERVICES_DISABLED');
     }
 
-    const position = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.High,
-    });
+    let position: Location.LocationObject;
+    try {
+      position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+    } catch {
+      // Fallback to Balanced accuracy if High GPS lock fails indoors
+      position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+    }
 
     const base: ResolvedLocation = {
       latitude: position.coords.latitude,
@@ -50,26 +101,7 @@ export const locationService = {
       timestamp: position.timestamp,
     };
 
-    try {
-      const addresses = await Location.reverseGeocodeAsync({
-        latitude: base.latitude,
-        longitude: base.longitude,
-      });
-      if (addresses.length > 0) {
-        const addr = addresses[0];
-        const parts = [addr.name, addr.street, addr.district, addr.city, addr.region]
-          .filter(Boolean)
-          .slice(0, 4);
-        base.formattedAddress = parts.join(', ');
-        base.city = addr.city || addr.subregion || undefined;
-        base.state = addr.region || undefined;
-        base.postalCode = addr.postalCode || undefined;
-      }
-    } catch {
-      // Reverse geocoding can fail offline; coordinates remain valid
-    }
-
-    return base;
+    return attachAddress(base);
   },
 
   /**

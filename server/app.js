@@ -2,6 +2,7 @@ import 'dotenv/config';
 
 import express from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose';
 import userRoutes from './modules/users/user.routes.js';
 import recordRoutes from './modules/records/record.routes.js';
 import prescriptionRoutes from './modules/prescriptions/prescription.routes.js';
@@ -20,20 +21,31 @@ import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
 
-// Set FRONTEND_URL on the backend deployment to the Vercel frontend origin.
+// Trust first reverse-proxy hop (Render, Railway, Fly, Nginx, Cloudflare) so
+// express-rate-limit and req.ip resolve client IPs accurately.
+app.set('trust proxy', 1);
+
+// Set FRONTEND_URL / CLIENT_URL on the backend deployment to the frontend origin(s).
 // Multiple comma-separated origins can be used for production and preview deployments.
-const allowedOrigins = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = Array.from(
+  new Set(
+    [process.env.FRONTEND_URL, process.env.CLIENT_URL]
+      .filter(Boolean)
+      .flatMap((value) => value.split(','))
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  )
+);
 
 app.use(cors({
   origin(origin, callback) {
-    // Requests without an Origin header (health checks, server-to-server) are allowed.
+    // Requests without an Origin header (health checks, mobile apps, server-to-server) are allowed.
     if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    return callback(new Error('Origin is not allowed by CORS'));
+    const err = new Error('Origin is not allowed by CORS');
+    err.statusCode = 403;
+    return callback(err);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -51,7 +63,13 @@ app.use((err, req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', phase: 4, service: 'ayuraksha-server' });
+  res.json({
+    status: 'ok',
+    phase: 4,
+    service: 'ayuraksha-server',
+    db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    uptime: Math.floor(process.uptime()),
+  });
 });
 
 app.use('/uploads', express.static('uploads'));
@@ -79,4 +97,5 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
+export { allowedOrigins };
 export default app;

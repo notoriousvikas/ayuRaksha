@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NetworkProvider } from './src/context/NetworkContext';
 import { AuthProvider } from './src/context/AuthContext';
+import { LocationProvider } from './src/context/LocationContext';
 import { EmergencyProvider } from './src/context/EmergencyContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
@@ -18,10 +19,12 @@ export default function App() {
         <ErrorBoundary>
           <NetworkProvider>
             <AuthProvider>
-              <EmergencyProvider>
-                <StatusBar style="dark" />
-                <RootNavigator />
-              </EmergencyProvider>
+              <LocationProvider>
+                <EmergencyProvider>
+                  <StatusBar style="dark" />
+                  <RootNavigator />
+                </EmergencyProvider>
+              </LocationProvider>
             </AuthProvider>
           </NetworkProvider>
         </ErrorBoundary>
