@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "AyuRaksha SOS",
+    "slug": "ayuraksha-sos",
+    "version": "1.0.0",
+    "scheme": "ayurakshasos",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ayuraksha.sos"
+    },
+    "android": {
+      "package": "com.ayuraksha.sos",
+      "adaptiveIcon": {
+        "backgroundColor": "#DC2626",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AyuRaksha SOS uses your location during active emergency requests to share your pickup coordinates with ambulance responders."
+        }
+      ],
+      "expo-font"
+    ]
+  }
+}

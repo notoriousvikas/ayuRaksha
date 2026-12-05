@@ -22,6 +22,7 @@ import AdminPage from './pages/AdminPage';
 import EmergencyDashboardPage from './pages/EmergencyDashboardPage';
 import FamilyTrackingPage from './pages/FamilyTrackingPage';
 import ProviderPortalPage from './pages/ProviderPortalPage';
+import DriverPortalPage from './pages/DriverPortalPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function HomeRoute() {
@@ -40,7 +41,8 @@ function HomeRoute() {
 
   if (isAuthenticated) {
     if (user?.role === 'admin') return <Navigate to="/admin" replace />;
-    if (user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic') {
+    if (user?.role === 'driver') return <Navigate to="/driver-portal" replace />;
+    if (user?.role === 'provider' || user?.role === 'paramedic') {
       return <Navigate to="/provider-portal" replace />;
     }
     return <Navigate to="/dashboard" replace />;
@@ -108,6 +110,8 @@ export default function App() {
               <Route path="/emergency-track/:emergencyId" element={<FamilyTrackingPage />} />
               <Route path="/provider-portal" element={<ProviderPortalPage />} />
               <Route path="/ambulance-portal" element={<ProviderPortalPage />} />
+              <Route path="/driver-portal" element={<DriverPortalPage />} />
+              <Route path="/driver-login" element={<Navigate to="/auth?role=driver&tab=login" replace />} />
               <Route path="/admin" element={<AdminPage />} />
 
               {/* Catch-all 404 */}

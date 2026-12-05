@@ -83,7 +83,41 @@ const login = catchAsync(async (req, res) => {
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (user.isActive === false) {
+    throw new AppError(
+      'This account has been deactivated. Contact your fleet administrator.',
+      403
+    );
+  }
+
   return generateToken(res, user, 'User logged in successfully.');
+});
+
+const changePassword = catchAsync(async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!currentPassword || !newPassword) {
+    throw new AppError('currentPassword and newPassword are required.', 400);
+  }
+  if (String(newPassword).length < 8) {
+    throw new AppError('New password must be at least 8 characters long.', 400);
+  }
+
+  const user = await User.findById(req.user.userId).select('+password');
+  if (!user) throw new AppError('User not found.', 404);
+
+  const valid = await user.comparePassword(currentPassword);
+  if (!valid) {
+    throw new AppError('Current password is incorrect.', 401);
+  }
+
+  user.password = newPassword;
+  user.mustChangePassword = false;
+  await user.save();
+
+  res.status(200).json({
+    status: 'success',
+    message: 'Password updated successfully.',
+  });
 });
 
 const getMe = catchAsync(async (req, res) => {
@@ -225,4 +259,4 @@ const deleteUser = catchAsync(async (req, res) => {
   res.status(204).end();
 });
 
-export { register, login, getMe, listUsers, getUser, updateUser, deleteUser };
+export { register, login, changePassword, getMe, listUsers, getUser, updateUser, deleteUser };

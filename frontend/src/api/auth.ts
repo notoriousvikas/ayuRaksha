@@ -20,4 +20,12 @@ export const authApi = {
     const res = await api.patch(`/users/${id}`, data);
     return res.data;
   },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const res = await api.post('/users/change-password', {
+      currentPassword,
+      newPassword,
+    });
+    return res.data;
+  },
 };

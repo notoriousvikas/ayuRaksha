@@ -88,6 +88,9 @@ const userSchema = new mongoose.Schema(
     allergies: { type: [String], default: [] }, // e.g. ["Penicillin", "Latex", "NSAIDs"]
     specialization: { type: String, trim: true },
     licenseNumber: { type: String, trim: true },
+    phone: { type: String, trim: true },
+    isActive: { type: Boolean, default: true, index: true },
+    mustChangePassword: { type: Boolean, default: false },
     isVerified: { type: Boolean, default: false },
     verificationStatus: {
       type: String,

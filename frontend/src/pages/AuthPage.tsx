@@ -30,11 +30,13 @@ export default function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>(
     searchParams.get('tab') === 'register' ? 'register' : 'login'
   );
-  const [role, setRole] = useState<'patient' | 'doctor' | 'provider'>(
+  const [role, setRole] = useState<'patient' | 'doctor' | 'provider' | 'driver'>(
     searchParams.get('role') === 'doctor'
       ? 'doctor'
       : searchParams.get('role') === 'provider'
       ? 'provider'
+      : searchParams.get('role') === 'driver'
+      ? 'driver'
       : 'patient'
   );
   const [loading, setLoading] = useState(false);
@@ -57,15 +59,22 @@ export default function AuthPage() {
     else if (tabParam === 'login') setMode('login');
 
     const roleParam = searchParams.get('role');
-    if (roleParam === 'doctor' || roleParam === 'patient' || roleParam === 'provider') {
+    if (
+      roleParam === 'doctor' ||
+      roleParam === 'patient' ||
+      roleParam === 'provider' ||
+      roleParam === 'driver'
+    ) {
       setRole(roleParam);
+      if (roleParam === 'driver') setMode('login');
     }
   }, [searchParams]);
 
   useEffect(() => {
     if (isAuthenticated) {
       if (user?.role === 'admin') navigate('/admin');
-      else if (user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic') {
+      else if (user?.role === 'driver') navigate('/driver-portal');
+      else if (user?.role === 'provider' || user?.role === 'paramedic') {
         navigate('/provider-portal');
       } else navigate('/dashboard');
     }
@@ -81,9 +90,10 @@ export default function AuthPage() {
         toast.success('Welcome back!', 'Successfully authenticated.');
         if (res?.user?.role === 'admin') {
           navigate('/admin');
+        } else if (res?.user?.role === 'driver') {
+          navigate('/driver-portal');
         } else if (
           res?.user?.role === 'provider' ||
-          res?.user?.role === 'driver' ||
           res?.user?.role === 'paramedic'
         ) {
           navigate('/provider-portal');

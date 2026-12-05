@@ -9,6 +9,7 @@ import timelineEventRoutes from './modules/timeline-events/timeline-event.routes
 import emergencyRoutes from './modules/emergency/emergency.routes.js';
 import emergencyContactRoutes from './modules/emergency/emergency-contact.routes.js';
 import providerRoutes from './modules/providers/provider.routes.js';
+import driverRoutes from './modules/drivers/driver.routes.js';
 import appointmentRoutes from './modules/appointments/appointment.routes.js';
 import consultationRoutes from './modules/consultations/consultation.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
@@ -61,6 +62,7 @@ app.use('/api/timeline-events', timelineEventRoutes);
 app.use('/api/emergency', emergencyRoutes);
 app.use('/api/emergency-contacts', emergencyContactRoutes);
 app.use('/api/providers', providerRoutes);
+app.use('/api/driver', driverRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/consultations', consultationRoutes);
 app.use('/api/admin', adminRoutes);

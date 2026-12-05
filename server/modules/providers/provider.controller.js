@@ -1,5 +1,9 @@
 import { EmergencyProvider } from './models/emergency-provider.model.js';
-import { Ambulance, AMBULANCE_AVAILABILITIES } from './models/ambulance.model.js';
+import {
+  Ambulance,
+  AMBULANCE_AVAILABILITIES,
+  MAINTENANCE_STATUSES,
+} from './models/ambulance.model.js';
 import { Driver, DRIVER_DUTY_STATUSES } from './models/driver.model.js';
 import { Emergency, AMBULANCE_TYPES } from '../emergency/models/emergency.model.js';
 import { User } from '../users/user.model.js';
@@ -15,6 +19,12 @@ import {
 } from '../emergency/services/matching.service.js';
 import { notifyEmergencyContacts, sendPushToUser } from '../emergency/services/notification.service.js';
 import { isAuthorizedForProviderEmergency } from '../emergency/services/handoff.service.js';
+import {
+  generateSecureTempPassword,
+  assignDriverToAmbulance,
+  recordAmbulanceGpsUpdate,
+  createTripForEmergency,
+} from './services/fleet.service.js';
 import { emitEmergencyEvent, emitProviderEvent } from '../../realtime/socket.js';
 import { AppError, catchAsync } from '../../middleware/error.middleware.js';
 
@@ -162,6 +172,9 @@ const updateProviderAvailability = catchAsync(async (req, res) => {
  * POST /api/providers/ambulances
  */
 const addAmbulance = catchAsync(async (req, res) => {
+  if (req.user.role === 'driver') {
+    throw new AppError('Forbidden: Drivers cannot register ambulances.', 403);
+  }
   const provider = await findProviderForUser(req.user.userId);
   if (!provider) {
     throw new AppError('Register your provider organization first.', 404);
@@ -170,10 +183,14 @@ const addAmbulance = catchAsync(async (req, res) => {
   const {
     vehicleNumber,
     ambulanceType = 'BLS',
+    contactPhone,
     equipmentCapabilities = [],
     location,
     insuranceExpiry,
     fitnessCertificateExpiry,
+    maintenanceStatus = 'OPERATIONAL',
+    maintenanceNotes = '',
+    assignedDriverId = null,
   } = req.body;
 
   if (!vehicleNumber) {
@@ -182,6 +199,12 @@ const addAmbulance = catchAsync(async (req, res) => {
   if (!AMBULANCE_TYPES.includes(ambulanceType)) {
     throw new AppError(
       `Invalid ambulanceType. Allowed: ${AMBULANCE_TYPES.join(', ')}`,
+      400
+    );
+  }
+  if (!MAINTENANCE_STATUSES.includes(maintenanceStatus)) {
+    throw new AppError(
+      `Invalid maintenanceStatus. Allowed: ${MAINTENANCE_STATUSES.join(', ')}`,
       400
     );
   }
@@ -199,17 +222,30 @@ const addAmbulance = catchAsync(async (req, res) => {
     providerId: provider._id,
     vehicleNumber: String(vehicleNumber).trim().toUpperCase(),
     ambulanceType,
+    contactPhone: contactPhone ? String(contactPhone).trim() : provider.contactDetails?.phone,
     equipmentCapabilities: Array.isArray(equipmentCapabilities)
       ? equipmentCapabilities
       : [],
     location: validLocation,
     locationUpdatedAt,
     availability: 'OFFLINE',
+    isActive: true,
+    maintenanceStatus,
+    maintenanceNotes: String(maintenanceNotes || '').slice(0, 500),
     verificationStatus:
       provider.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'PENDING',
     insuranceExpiry: insuranceExpiry || undefined,
     fitnessCertificateExpiry: fitnessCertificateExpiry || undefined,
   });
+
+  if (assignedDriverId) {
+    await assignDriverToAmbulance({
+      providerId: provider._id,
+      ambulance,
+      driverId: assignedDriverId,
+      actorUserId: req.user.userId,
+    });
+  }
 
   res.status(201).json({
     status: 'success',
@@ -242,6 +278,9 @@ const listAmbulances = catchAsync(async (req, res) => {
  * PATCH /api/providers/ambulances/:id
  */
 const updateAmbulance = catchAsync(async (req, res) => {
+  if (req.user.role === 'driver') {
+    throw new AppError('Forbidden: Drivers cannot modify ambulance fleet records.', 403);
+  }
   const provider = await findProviderForUser(req.user.userId);
   if (!provider) {
     throw new AppError('Provider organization not found.', 404);
@@ -255,8 +294,60 @@ const updateAmbulance = catchAsync(async (req, res) => {
     throw new AppError('Ambulance not found.', 404);
   }
 
-  const { availability, equipmentCapabilities, assignedDriverId, ambulanceType } =
-    req.body;
+  const {
+    vehicleNumber,
+    contactPhone,
+    availability,
+    isActive,
+    maintenanceStatus,
+    maintenanceNotes,
+    equipmentCapabilities,
+    assignedDriverId,
+    ambulanceType,
+    insuranceExpiry,
+    fitnessCertificateExpiry,
+  } = req.body;
+
+  if (vehicleNumber !== undefined) {
+    ambulance.vehicleNumber = String(vehicleNumber).trim().toUpperCase();
+  }
+  if (contactPhone !== undefined) {
+    ambulance.contactPhone = String(contactPhone).trim();
+  }
+  if (insuranceExpiry !== undefined) ambulance.insuranceExpiry = insuranceExpiry || undefined;
+  if (fitnessCertificateExpiry !== undefined) {
+    ambulance.fitnessCertificateExpiry = fitnessCertificateExpiry || undefined;
+  }
+
+  if (isActive !== undefined) {
+    const nextActive = Boolean(isActive);
+    if (!nextActive && (ambulance.currentBookingId || ambulance.currentTripId)) {
+      throw new AppError(
+        'Cannot deactivate an ambulance while it is assigned to an active emergency or trip.',
+        409
+      );
+    }
+    ambulance.isActive = nextActive;
+    if (!nextActive) {
+      ambulance.availability = 'OFFLINE';
+    }
+  }
+
+  if (maintenanceStatus !== undefined) {
+    if (!MAINTENANCE_STATUSES.includes(maintenanceStatus)) {
+      throw new AppError(
+        `Invalid maintenanceStatus. Allowed: ${MAINTENANCE_STATUSES.join(', ')}`,
+        400
+      );
+    }
+    ambulance.maintenanceStatus = maintenanceStatus;
+    if (maintenanceStatus === 'IN_MAINTENANCE' || maintenanceStatus === 'OUT_OF_SERVICE') {
+      ambulance.availability = 'MAINTENANCE';
+    }
+  }
+  if (maintenanceNotes !== undefined) {
+    ambulance.maintenanceNotes = String(maintenanceNotes).slice(0, 500);
+  }
 
   if (availability !== undefined) {
     if (!AMBULANCE_AVAILABILITIES.includes(availability)) {
@@ -265,7 +356,7 @@ const updateAmbulance = catchAsync(async (req, res) => {
         400
       );
     }
-    if (availability === 'AVAILABLE' && ambulance.currentBookingId) {
+    if (availability === 'AVAILABLE' && (ambulance.currentBookingId || ambulance.currentTripId)) {
       throw new AppError(
         'Cannot mark ambulance AVAILABLE while it is assigned to an active emergency.',
         409
@@ -281,6 +372,9 @@ const updateAmbulance = catchAsync(async (req, res) => {
         403
       );
     }
+    if (availability === 'AVAILABLE' && !ambulance.isActive) {
+      throw new AppError('Cannot mark a deactivated ambulance as AVAILABLE.', 400);
+    }
     ambulance.availability = availability;
   }
 
@@ -295,29 +389,33 @@ const updateAmbulance = catchAsync(async (req, res) => {
     ambulance.ambulanceType = ambulanceType;
   }
 
+  await ambulance.save();
+
   if (assignedDriverId !== undefined) {
-    if (assignedDriverId === null) {
-      ambulance.assignedDriverId = null;
-    } else {
-      const driver = await Driver.findOne({
-        _id: assignedDriverId,
-        providerId: provider._id,
-      });
-      if (!driver) {
-        throw new AppError('Driver not found under your organization.', 404);
-      }
-      ambulance.assignedDriverId = driver._id;
-      driver.assignedAmbulanceId = ambulance._id;
-      await driver.save();
-    }
+    await assignDriverToAmbulance({
+      providerId: provider._id,
+      ambulance,
+      driverId: assignedDriverId || null,
+      actorUserId: req.user.userId,
+    });
   }
 
-  await ambulance.save();
+  const populated = await Ambulance.findById(ambulance._id).populate(
+    'assignedDriverId',
+    'name phone email dutyStatus isAvailable isActive locationSharingEnabled'
+  );
+
+  emitProviderEvent(provider._id, 'fleet:ambulance_updated', {
+    ambulanceId: ambulance._id,
+    vehicleNumber: ambulance.vehicleNumber,
+    availability: ambulance.availability,
+    isActive: ambulance.isActive,
+  });
 
   res.status(200).json({
     status: 'success',
     message: 'Ambulance updated.',
-    data: ambulance,
+    data: populated,
   });
 });
 
@@ -366,75 +464,34 @@ const updateAmbulanceLocation = catchAsync(async (req, res) => {
     throw new AppError('Cannot update location while assigned driver is OFF_DUTY.', 403);
   }
 
-  const { location, coordinates, locationAccuracy, timestamp } = req.body;
-  const coordCheck = validateCoordinates(location?.coordinates || coordinates);
-  if (!coordCheck.valid) {
-    throw new AppError(coordCheck.error, 400);
-  }
-
-  // Reject stale GPS timestamps
-  const updateTime = timestamp ? new Date(timestamp) : new Date();
-  if (Number.isNaN(updateTime.getTime())) {
-    throw new AppError('Invalid timestamp format.', 400);
-  }
-
-  const now = Date.now();
-  if (now - updateTime.getTime() > MAX_LOCATION_AGE_MS) {
-    throw new AppError(
-      `Stale GPS update rejected. Location timestamp is older than ${Math.round(
-        MAX_LOCATION_AGE_MS / 1000
-      )} seconds.`,
-      400
-    );
-  }
-
-  if (
-    ambulance.locationUpdatedAt &&
-    updateTime.getTime() < new Date(ambulance.locationUpdatedAt).getTime()
-  ) {
-    throw new AppError('Out-of-order stale GPS update rejected.', 400);
-  }
-
-  ambulance.location = {
-    type: 'Point',
-    coordinates: coordCheck.coordinates,
-  };
-  if (typeof locationAccuracy === 'number' && Number.isFinite(locationAccuracy) && locationAccuracy >= 0) {
-    ambulance.locationAccuracy = locationAccuracy;
-  }
-  ambulance.locationUpdatedAt = updateTime;
-  await ambulance.save();
-
-  // If ambulance is currently assigned to an active emergency, broadcast to authorized Socket.IO room
-  if (ambulance.currentBookingId) {
-    const emergency = await Emergency.findById(ambulance.currentBookingId).select('emergencyId').lean();
-    if (emergency) {
-      emitEmergencyEvent(emergency.emergencyId, 'emergency:ambulance_location', {
-        ambulanceId: ambulance._id,
-        vehicleNumber: ambulance.vehicleNumber,
-        driverId: ambulance.assignedDriverId,
-        location: ambulance.location,
-        locationAccuracy: ambulance.locationAccuracy ?? null,
-        locationUpdatedAt: ambulance.locationUpdatedAt,
-      });
-    }
-  }
+  const { location, coordinates, locationAccuracy, speed, heading, timestamp } = req.body;
+  const result = await recordAmbulanceGpsUpdate({
+    ambulance,
+    driver: isAssignedDriver ? driver : null,
+    coordinates: location?.coordinates || coordinates,
+    accuracy: locationAccuracy != null ? Number(locationAccuracy) : null,
+    speed: speed != null ? Number(speed) : null,
+    heading: heading != null ? Number(heading) : null,
+    timestamp,
+  });
 
   res.status(200).json({
     status: 'success',
     message: 'Ambulance location updated.',
-    data: {
-      ambulanceId: ambulance._id,
-      location: ambulance.location,
-      locationUpdatedAt: ambulance.locationUpdatedAt,
-    },
+    data: result,
   });
 });
 
 /**
  * POST /api/providers/drivers
+ * Creates a driver record and, when email is provided without an existing userId,
+ * provisions an independent User account (role: 'driver') with a securely generated
+ * temporary password (hashed via bcrypt, never stored in plaintext).
  */
 const addDriver = catchAsync(async (req, res) => {
+  if (req.user.role === 'driver') {
+    throw new AppError('Forbidden: Drivers cannot register other drivers.', 403);
+  }
   const provider = await findProviderForUser(req.user.userId);
   if (!provider) {
     throw new AppError('Register your provider organization first.', 404);
@@ -445,31 +502,86 @@ const addDriver = catchAsync(async (req, res) => {
     throw new AppError('name, phone, and licenseDetails.licenseNumber are required.', 400);
   }
 
+  let resolvedUserId = userId || null;
+  let onboardingCredentials = null;
+  const normalizedEmail = email ? String(email).trim().toLowerCase() : null;
+
+  if (!resolvedUserId && normalizedEmail) {
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      throw new AppError(
+        'A user account with this email already exists. Please use a unique email for the driver.',
+        409
+      );
+    }
+
+    const temporaryPassword = generateSecureTempPassword();
+    const driverUser = await User.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      password: temporaryPassword,
+      role: 'driver',
+      phone: String(phone).trim(),
+      licenseNumber: String(licenseDetails.licenseNumber).trim(),
+      isActive: true,
+      mustChangePassword: true,
+      isVerified: provider.verificationStatus === 'VERIFIED',
+      verificationStatus:
+        provider.verificationStatus === 'VERIFIED' ? 'verified' : 'pending',
+    });
+
+    resolvedUserId = driverUser._id;
+    onboardingCredentials = {
+      email: driverUser.email,
+      temporaryPassword,
+      mustChangePassword: true,
+      loginPath: '/driver-login',
+    };
+  }
+
   const driver = await Driver.create({
     providerId: provider._id,
-    userId: userId || null,
+    userId: resolvedUserId,
     name: String(name).trim(),
     phone: String(phone).trim(),
-    email: email ? String(email).trim().toLowerCase() : undefined,
+    email: normalizedEmail || undefined,
     licenseDetails,
-    assignedAmbulanceId: assignedAmbulanceId || null,
+    assignedAmbulanceId: null,
     verificationStatus:
       provider.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'PENDING',
     dutyStatus: 'OFF_DUTY',
+    isActive: true,
+    isAvailable: false,
     locationSharingEnabled: false,
   });
 
   if (assignedAmbulanceId) {
-    await Ambulance.updateOne(
-      { _id: assignedAmbulanceId, providerId: provider._id },
-      { $set: { assignedDriverId: driver._id } }
-    );
+    const targetAmb = await Ambulance.findOne({
+      _id: assignedAmbulanceId,
+      providerId: provider._id,
+    });
+    if (targetAmb) {
+      await assignDriverToAmbulance({
+        providerId: provider._id,
+        ambulance: targetAmb,
+        driverId: driver._id,
+        actorUserId: req.user.userId,
+      });
+    }
   }
+
+  const populatedDriver = await Driver.findById(driver._id)
+    .populate('assignedAmbulanceId', 'vehicleNumber ambulanceCode ambulanceType availability')
+    .populate('userId', 'email isActive mustChangePassword')
+    .lean();
 
   res.status(201).json({
     status: 'success',
-    message: 'Driver registered successfully.',
-    data: driver,
+    message: onboardingCredentials
+      ? 'Driver registered and independent login account provisioned. Save the temporary password now; it will not be shown again.'
+      : 'Driver registered successfully.',
+    data: populatedDriver,
+    ...(onboardingCredentials ? { onboardingCredentials } : {}),
   });
 });
 
@@ -621,13 +733,28 @@ const acceptEmergencyRequest = catchAsync(async (req, res) => {
     throw new AppError('Provider organization not found.', 404);
   }
 
-  const { ambulanceId, driverId } = req.body || {};
+  const { ambulanceId, driverId, destinationHospital } = req.body || {};
   const { emergency, ambulance } = await atomicAcceptEmergency({
     emergencyId: req.params.id,
     provider,
     ambulanceId,
     driverId,
     actorId: req.user.userId,
+    actorRole: req.user.role,
+  });
+
+  // Automatically create an EmergencyTrip record linked to this SOS, ambulance, and driver
+  let assignedDriverDoc = null;
+  if (emergency.assignedDriverId) {
+    assignedDriverDoc = await Driver.findById(emergency.assignedDriverId);
+  }
+  const trip = await createTripForEmergency({
+    emergency,
+    provider,
+    ambulance,
+    driver: assignedDriverDoc,
+    destinationHospital: destinationHospital || undefined,
+    actorUserId: req.user.userId,
     actorRole: req.user.role,
   });
 
@@ -671,6 +798,7 @@ const acceptEmergencyRequest = catchAsync(async (req, res) => {
     data: {
       emergency,
       ambulance,
+      trip,
     },
   });
 });

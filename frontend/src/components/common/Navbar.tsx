@@ -25,12 +25,15 @@ export default function Navbar() {
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const avatarRef = useRef<HTMLDivElement>(null);
 
+  const isDriverRole = user?.role === 'driver';
   const isProviderRole =
-    user?.role === 'provider' || user?.role === 'driver' || user?.role === 'paramedic';
+    user?.role === 'provider' || user?.role === 'paramedic';
 
   const homeDestination = isAuthenticated
     ? user?.role === 'admin'
       ? '/admin'
+      : isDriverRole
+      ? '/driver-portal'
       : isProviderRole
       ? '/provider-portal'
       : '/dashboard'

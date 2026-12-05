@@ -57,9 +57,41 @@ const driverSchema = new mongoose.Schema(
       default: 'OFF_DUTY',
       index: true,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+    isAvailable: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     locationSharingEnabled: {
       type: Boolean,
       default: false,
+    },
+    currentTripId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'EmergencyTrip',
+      default: null,
+    },
+    completedTripsCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lastSeenAt: {
+      type: Date,
+      default: null,
+    },
+    lastDutyStartedAt: {
+      type: Date,
+      default: null,
+    },
+    lastDutyEndedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
@@ -68,6 +100,7 @@ const driverSchema = new mongoose.Schema(
 );
 
 driverSchema.index({ providerId: 1, dutyStatus: 1 });
+driverSchema.index({ providerId: 1, isActive: 1 });
 
 const Driver = mongoose.models.Driver || mongoose.model('Driver', driverSchema);
 
