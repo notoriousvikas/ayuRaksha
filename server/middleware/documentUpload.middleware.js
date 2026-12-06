@@ -7,6 +7,8 @@ const allowedMimeTypes = new Set([
   'text/plain',
   'image/png',
   'image/jpeg',
+  'application/octet-stream',
+  'application/x-ayuraksha-encrypted',
 ]);
 
 const documentUpload = multer({

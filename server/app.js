@@ -2,6 +2,8 @@ import 'dotenv/config';
 
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
 import userRoutes from './modules/users/user.routes.js';
 import recordRoutes from './modules/records/record.routes.js';
@@ -17,6 +19,10 @@ import adminRoutes from './modules/admin/admin.routes.js';
 import aiRoutes from './modules/ai/ai.routes.js';
 import chatRoutes from './modules/chat/chat.routes.js';
 import hotspotRoutes from './modules/hotspot/hotspot.routes.js';
+import securityRoutes from './security/security.routes.js';
+import consentRoutes from './modules/consent/consent.routes.js';
+import auditRoutes from './modules/audit/audit.routes.js';
+import { apiRateLimiter } from './security/auth.middleware.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -37,10 +43,21 @@ const allowedOrigins = Array.from(
   )
 );
 
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
+app.use(cookieParser());
+
 app.use(cors({
   origin(origin, callback) {
     // Requests without an Origin header (health checks, mobile apps, server-to-server) are allowed.
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (allowedOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0)) {
       return callback(null, true);
     }
     const err = new Error('Origin is not allowed by CORS');
@@ -50,9 +67,11 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization', 'Idempotency-Key'],
+  exposedHeaders: ['X-Wrapped-Key', 'X-Original-Mime-Type', 'X-Ciphertext-Sha256'],
 }));
 
-app.use(express.json({ strict: false }));
+app.use('/api', apiRateLimiter);
+app.use(express.json({ strict: false, limit: '2mb' }));
 // Gracefully recover if client sends empty or non-object JSON body
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
@@ -72,7 +91,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.use('/uploads', express.static('uploads'));
+// Note: Public static `/uploads` serving has been removed for privacy-first security.
+// Encrypted medical documents are served exclusively via authenticated `/api/records/:id/download`.
 
 app.use('/api/users', userRoutes);
 app.use('/api/records', recordRoutes);
@@ -88,6 +108,9 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/jagruti', hotspotRoutes);
+app.use('/api/security', securityRoutes);
+app.use('/api/consent', consentRoutes);
+app.use('/api/audit', auditRoutes);
 // Direct shortcut so scanned physical QR codes can hit /emergency/:token
 app.use('/emergency', emergencyRoutes);
 

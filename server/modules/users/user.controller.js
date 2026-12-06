@@ -1,5 +1,16 @@
 import { User } from './user.model.js';
-import { generateToken } from '../../utils/generateToken.js';
+import { Session } from '../../security/session.model.js';
+import {
+  generateToken,
+  signAccessToken,
+  setAuthCookies,
+  clearAuthCookies,
+  rotateRefreshSession,
+  revokeSession,
+  revokeAllUserSessions,
+} from '../../utils/generateToken.js';
+import { logSecurityEvent } from '../../security/audit.service.js';
+import { sha256Hex } from '../../security/encryption.service.js';
 import { AppError, catchAsync } from '../../middleware/error.middleware.js';
 
 const register = catchAsync(async (req, res) => {
@@ -20,6 +31,10 @@ const register = catchAsync(async (req, res) => {
     throw new AppError('Name, email, and password are required.', 400);
   }
 
+  if (String(password).length < 8) {
+    throw new AppError('Password must be at least 8 characters long.', 400);
+  }
+
   const normalizedEmail = email.toLowerCase().trim();
   const existingUser = await User.findOne({ email: normalizedEmail });
 
@@ -27,7 +42,26 @@ const register = catchAsync(async (req, res) => {
     throw new AppError('An account with this email already exists.', 409);
   }
 
-  const allowedRoles = ['patient', 'doctor', 'admin', 'provider', 'driver', 'paramedic'];
+  // Prevent unauthenticated admin self-registration in non-test environments
+  const allowAdminSelfRegister =
+    process.env.NODE_ENV === 'test' ||
+    process.env.ALLOW_ADMIN_SELF_REGISTER === 'true';
+
+  if (role === 'admin' && !allowAdminSelfRegister) {
+    await logSecurityEvent({
+      eventType: 'UNAUTHORIZED_ACCESS',
+      actorRole: 'anonymous',
+      resourceType: 'user_register',
+      outcome: 'DENIED',
+      req,
+      metadata: { attemptedRole: 'admin', emailHash: sha256Hex(normalizedEmail) },
+    });
+    throw new AppError('Forbidden: Administrator accounts cannot be self-registered.', 403);
+  }
+
+  const allowedRoles = allowAdminSelfRegister
+    ? ['patient', 'doctor', 'admin', 'provider', 'driver', 'paramedic']
+    : ['patient', 'doctor', 'provider', 'paramedic'];
   const userRole = allowedRoles.includes(role) ? role : 'patient';
   const isDoctor = userRole === 'doctor';
   const isAdmin = userRole === 'admin';
@@ -65,7 +99,18 @@ const register = catchAsync(async (req, res) => {
     verificationStatus: isDoctor ? 'pending' : isAdmin ? 'verified' : 'none',
   });
 
-  return generateToken(res, user, 'Account created successfully.', 201);
+  await logSecurityEvent({
+    eventType: 'LOGIN_SUCCESS',
+    actorId: user._id,
+    actorRole: user.role,
+    targetUserId: user._id,
+    resourceType: 'user_session',
+    outcome: 'SUCCESS',
+    req,
+    metadata: { action: 'register' },
+  });
+
+  return generateToken(res, user, 'Account created successfully.', 201, req);
 });
 
 const login = catchAsync(async (req, res) => {
@@ -75,22 +120,140 @@ const login = catchAsync(async (req, res) => {
     throw new AppError('Email and password are required.', 400);
   }
 
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select(
-    '+password'
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    '+password +tokenVersion'
   );
 
   if (!user || !(await user.comparePassword(password))) {
+    await logSecurityEvent({
+      eventType: 'LOGIN_FAILURE',
+      actorId: user?._id || null,
+      actorRole: user?.role || 'anonymous',
+      resourceType: 'user_session',
+      outcome: 'FAILURE',
+      req,
+      metadata: { emailHash: sha256Hex(normalizedEmail) },
+    });
     throw new AppError('Invalid email or password.', 401);
   }
 
   if (user.isActive === false) {
+    await logSecurityEvent({
+      eventType: 'LOGIN_FAILURE',
+      actorId: user._id,
+      actorRole: user.role,
+      resourceType: 'user_session',
+      outcome: 'DENIED',
+      req,
+      metadata: { reason: 'account_deactivated' },
+    });
     throw new AppError(
       'This account has been deactivated. Contact your fleet administrator.',
       403
     );
   }
 
-  return generateToken(res, user, 'User logged in successfully.');
+  await logSecurityEvent({
+    eventType: 'LOGIN_SUCCESS',
+    actorId: user._id,
+    actorRole: user.role,
+    targetUserId: user._id,
+    resourceType: 'user_session',
+    outcome: 'SUCCESS',
+    req,
+  });
+
+  return generateToken(res, user, 'User logged in successfully.', 200, req);
+});
+
+const refreshToken = catchAsync(async (req, res) => {
+  const rawRefresh = req.cookies?.refreshToken || req.body?.refreshToken;
+  if (!rawRefresh) {
+    throw new AppError('Refresh token is required.', 401);
+  }
+
+  const rotated = await rotateRefreshSession(rawRefresh, req);
+  if (!rotated) {
+    clearAuthCookies(res);
+    throw new AppError('Invalid or expired refresh token.', 401);
+  }
+
+  if (rotated.reuseDetected) {
+    clearAuthCookies(res);
+    await logSecurityEvent({
+      eventType: 'SESSION_REVOKED',
+      actorId: rotated.userId,
+      resourceType: 'user_session',
+      outcome: 'DENIED',
+      req,
+      metadata: { reason: 'refresh_token_reuse_detected' },
+    });
+    throw new AppError('Refresh token reuse detected. All sessions revoked.', 401);
+  }
+
+  const user = await User.findById(rotated.userId).select('+tokenVersion');
+  if (!user || user.isActive === false) {
+    clearAuthCookies(res);
+    throw new AppError('Account unavailable.', 401);
+  }
+
+  const accessToken = signAccessToken(user, rotated.sessionId);
+  setAuthCookies(res, accessToken, rotated.refreshToken);
+
+  await logSecurityEvent({
+    eventType: 'TOKEN_REFRESH',
+    actorId: user._id,
+    actorRole: user.role,
+    resourceType: 'user_session',
+    resourceId: rotated.sessionId,
+    outcome: 'SUCCESS',
+    req,
+  });
+
+  res.status(200).json({
+    success: true,
+    token: accessToken,
+    data: { token: accessToken },
+  });
+});
+
+const logout = catchAsync(async (req, res) => {
+  if (req.user?.sessionId) {
+    await revokeSession(req.user.sessionId);
+  }
+  clearAuthCookies(res);
+
+  await logSecurityEvent({
+    eventType: 'LOGOUT',
+    actorId: req.user?.userId || null,
+    actorRole: req.user?.role || 'anonymous',
+    resourceType: 'user_session',
+    resourceId: req.user?.sessionId || null,
+    outcome: 'SUCCESS',
+    req,
+  });
+
+  res.status(200).json({ success: true, message: 'Logged out successfully.' });
+});
+
+const logoutAll = catchAsync(async (req, res) => {
+  await User.findByIdAndUpdate(req.user.userId, { $inc: { tokenVersion: 1 } });
+  await revokeAllUserSessions(req.user.userId);
+  clearAuthCookies(res);
+
+  await logSecurityEvent({
+    eventType: 'SESSION_REVOKED',
+    actorId: req.user.userId,
+    actorRole: req.user.role,
+    targetUserId: req.user.userId,
+    resourceType: 'user_session',
+    outcome: 'SUCCESS',
+    req,
+    metadata: { scope: 'all_sessions' },
+  });
+
+  res.status(200).json({ success: true, message: 'All sessions revoked.' });
 });
 
 const changePassword = catchAsync(async (req, res) => {
@@ -113,6 +276,25 @@ const changePassword = catchAsync(async (req, res) => {
   user.password = newPassword;
   user.mustChangePassword = false;
   await user.save();
+  // Revoke all other sessions while keeping the current session active
+  await Session.updateMany(
+    {
+      userId: user._id,
+      sessionId: { $ne: req.user?.sessionId || null },
+      revokedAt: null,
+    },
+    { $set: { revokedAt: new Date() } }
+  );
+
+  await logSecurityEvent({
+    eventType: 'PASSWORD_CHANGED',
+    actorId: user._id,
+    actorRole: user.role,
+    targetUserId: user._id,
+    resourceType: 'user_account',
+    outcome: 'SUCCESS',
+    req,
+  });
 
   res.status(200).json({
     status: 'success',
@@ -165,7 +347,6 @@ const updateUser = catchAsync(async (req, res) => {
 
   const {
     name,
-    password,
     age,
     bloodGroup,
     emergencyContacts,
@@ -176,7 +357,6 @@ const updateUser = catchAsync(async (req, res) => {
 
   const updateFields = {};
   if (name !== undefined) updateFields.name = name;
-  if (password !== undefined) updateFields.password = password;
   if (age !== undefined) updateFields.age = age;
   if (bloodGroup !== undefined) updateFields.bloodGroup = bloodGroup;
 
@@ -259,4 +439,16 @@ const deleteUser = catchAsync(async (req, res) => {
   res.status(204).end();
 });
 
-export { register, login, changePassword, getMe, listUsers, getUser, updateUser, deleteUser };
+export {
+  register,
+  login,
+  refreshToken,
+  logout,
+  logoutAll,
+  changePassword,
+  getMe,
+  listUsers,
+  getUser,
+  updateUser,
+  deleteUser,
+};

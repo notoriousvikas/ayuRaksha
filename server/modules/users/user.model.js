@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import argon2 from 'argon2';
 import bcrypt from 'bcrypt';
 import crypto from 'node:crypto';
 
@@ -147,17 +148,31 @@ const userSchema = new mongoose.Schema(
       default: [],
       select: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,
     toJSON: {
       transform(document, returnedObject) {
         delete returnedObject.password;
+        delete returnedObject.fcmTokens;
+        delete returnedObject.tokenVersion;
         return returnedObject;
       },
     },
   }
 );
+
+const ARGON2_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 65536, // 64 MiB
+  timeCost: 3,
+  parallelism: 1,
+};
 
 userSchema.pre('save', async function preSaveHandler() {
   if (!this.emergencyToken) {
@@ -166,7 +181,7 @@ userSchema.pre('save', async function preSaveHandler() {
 
   if (!this.isModified('password')) return;
 
-  this.password = await bcrypt.hash(this.password, 12);
+  this.password = await argon2.hash(this.password, ARGON2_OPTIONS);
 });
 
 userSchema.pre('findOneAndUpdate', async function hashUpdatedPassword() {
@@ -175,13 +190,18 @@ userSchema.pre('findOneAndUpdate', async function hashUpdatedPassword() {
 
   if (!password) return;
 
-  const hashedPassword = await bcrypt.hash(password, 12);
+  const hashedPassword = await argon2.hash(password, ARGON2_OPTIONS);
   update.$set = { ...update.$set, password: hashedPassword };
   delete update.password;
   this.setUpdate(update);
 });
 
-userSchema.methods.comparePassword = function comparePassword(candidatePassword) {
+userSchema.methods.comparePassword = async function comparePassword(candidatePassword) {
+  if (!this.password || !candidatePassword) return false;
+  if (this.password.startsWith('$argon2')) {
+    return argon2.verify(this.password, candidatePassword);
+  }
+  // Legacy bcrypt fallback for pre-migration accounts
   return bcrypt.compare(candidatePassword, this.password);
 };
 

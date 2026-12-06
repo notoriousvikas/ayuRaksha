@@ -15,6 +15,15 @@ import {
 import { Appointment } from '../appointments/appointment.model.js';
 import { Consultation, ConsultationMessage } from '../consultations/consultation.model.js';
 import {
+  validateFileSignature,
+  uploadEncryptedAsset,
+  fetchEncryptedAssetBuffer,
+  deleteEncryptedAsset,
+} from '../../security/file-security.service.js';
+import { verifyDoctorRecordConsent } from '../../security/consent.service.js';
+import { ConsentGrant } from '../../security/consent.model.js';
+import { logSecurityEvent } from '../../security/audit.service.js';
+import {
   triageXRayFindings,
   triageLabReport,
   findAvailableDoctor,
@@ -33,14 +42,52 @@ const listRecords = catchAsync(async (req, res) => {
 });
 
 const getRecord = catchAsync(async (req, res) => {
-  const record = await Record.findOne({
-    _id: req.params.id,
-    userId: req.user.userId,
-  });
-
+  const record = await Record.findById(req.params.id).lean();
   if (!record) throw new AppError('Record not found.', 404);
 
-  res.status(200).json({ status: 'success', data: record });
+  const isOwner = record.userId.toString() === req.user.userId;
+  if (isOwner) {
+    return res.status(200).json({ status: 'success', data: record });
+  }
+
+  if (req.user.role === 'doctor') {
+    const consent = await verifyDoctorRecordConsent(req.user.userId, record._id);
+    if (consent) {
+      await logSecurityEvent({
+        eventType: 'CONSENT_ACCESSED',
+        actorId: req.user.userId,
+        actorRole: 'doctor',
+        targetUserId: record.userId,
+        resourceType: 'medical_record',
+        resourceId: record._id,
+        outcome: 'SUCCESS',
+        req,
+        metadata: { consentId: consent.grant._id },
+      });
+      return res.status(200).json({
+        status: 'success',
+        data: {
+          ...record,
+          wrappedDoctorKey: consent.wrappedKey,
+          consentGrantId: consent.grant._id,
+          consentExpiresAt: consent.grant.expiresAt,
+        },
+      });
+    }
+  }
+
+  await logSecurityEvent({
+    eventType: 'UNAUTHORIZED_ACCESS',
+    actorId: req.user.userId,
+    actorRole: req.user.role,
+    targetUserId: record.userId,
+    resourceType: 'medical_record',
+    resourceId: record._id,
+    outcome: 'DENIED',
+    req,
+  });
+
+  throw new AppError('Record not found.', 404);
 });
 
 const createRecord = catchAsync(async (req, res) => {
@@ -122,7 +169,193 @@ const deleteRecord = catchAsync(async (req, res) => {
 
   if (!record) throw new AppError('Record not found.', 404);
 
+  if (record.isEncrypted && record.encryption?.assetId) {
+    await deleteEncryptedAsset(record.encryption.assetId, record.encryption.storageProvider);
+  }
+
+  // Revoke any active consent grants referencing this deleted record
+  await ConsentGrant.updateMany(
+    { approvedRecordIds: record._id, status: 'approved' },
+    { $pull: { approvedRecordIds: record._id, wrappedKeys: { recordId: record._id } } }
+  );
+
+  await logSecurityEvent({
+    eventType: 'DOCUMENT_DELETED',
+    actorId: req.user.userId,
+    actorRole: req.user.role,
+    targetUserId: req.user.userId,
+    resourceType: 'medical_record',
+    resourceId: record._id,
+    outcome: 'SUCCESS',
+    req,
+  });
+
   res.status(204).end();
+});
+
+/**
+ * Zero-Knowledge Client-Side Encrypted Record Upload
+ * Accepts an AYU1 AES-256-GCM encrypted blob + wrappedOwnerKey (wrapped with X25519).
+ * Backend NEVER sees plaintext file or plaintext DEK.
+ */
+const createEncryptedRecord = catchAsync(async (req, res) => {
+  if (!req.file?.buffer) {
+    throw new AppError('Encrypted file payload is required.', 400);
+  }
+
+  const { title, category, uploadDate, wrappedOwnerKey, encryptionMetadata } = req.body;
+  if (!title || !category) {
+    throw new AppError('Title and category are required.', 400);
+  }
+
+  let parsedWrappedKey = wrappedOwnerKey;
+  if (typeof wrappedOwnerKey === 'string') {
+    try {
+      parsedWrappedKey = JSON.parse(wrappedOwnerKey);
+    } catch {
+      throw new AppError('Invalid JSON for wrappedOwnerKey.', 400);
+    }
+  }
+
+  if (
+    !parsedWrappedKey?.wrappedKey ||
+    !parsedWrappedKey?.ephemeralPublicKey ||
+    !parsedWrappedKey?.iv ||
+    !parsedWrappedKey?.authTag
+  ) {
+    throw new AppError('wrappedOwnerKey is missing required cryptographic fields.', 400);
+  }
+
+  let parsedEncMeta = encryptionMetadata || {};
+  if (typeof encryptionMetadata === 'string') {
+    try {
+      parsedEncMeta = JSON.parse(encryptionMetadata);
+    } catch {
+      parsedEncMeta = {};
+    }
+  }
+
+  // Enforce AYU1 encrypted envelope signature
+  const sig = validateFileSignature(req.file.buffer, req.file.mimetype, {
+    allowEncryptedOnly: true,
+  });
+
+  const asset = await uploadEncryptedAsset(req.file.buffer, {
+    folder: 'ayuraksha/private-records',
+  });
+
+  const record = await Record.create({
+    userId: req.user.userId,
+    title,
+    category,
+    fileUrl: `/api/records/pending-id/download`,
+    uploadDate: uploadDate || Date.now(),
+    parsedData: { encrypted: true },
+    isEncrypted: true,
+    encryption: {
+      algorithm: 'AES-256-GCM',
+      version: 1,
+      keyVersion: Number(parsedEncMeta.keyVersion || parsedWrappedKey.keyVersion || 1),
+      ciphertextSha256: asset.ciphertextSha256 || sig.sha256,
+      iv: parsedEncMeta.iv || null,
+      authTag: parsedEncMeta.authTag || null,
+      assetId: asset.assetId,
+      storageProvider: asset.storageProvider,
+      originalMimeType: parsedEncMeta.originalMimeType || 'application/octet-stream',
+      originalSize: Number(parsedEncMeta.originalSize || 0),
+    },
+    wrappedOwnerKey: parsedWrappedKey,
+  });
+
+  record.fileUrl = `/api/records/${record._id}/download`;
+  await record.save();
+
+  await logSecurityEvent({
+    eventType: 'DOCUMENT_UPLOADED',
+    actorId: req.user.userId,
+    actorRole: req.user.role,
+    targetUserId: req.user.userId,
+    resourceType: 'medical_record',
+    resourceId: record._id,
+    outcome: 'SUCCESS',
+    req,
+    metadata: {
+      isEncrypted: true,
+      storageProvider: asset.storageProvider,
+      bytes: asset.bytes,
+    },
+  });
+
+  res.status(201).json({ status: 'success', data: record });
+});
+
+/**
+ * Authenticated & Consent-Checked Encrypted Record Download
+ * Streams ciphertext ONLY to the owning patient or an actively consented doctor.
+ */
+const downloadEncryptedRecord = catchAsync(async (req, res) => {
+  const record = await Record.findById(req.params.id).lean();
+  if (!record) {
+    throw new AppError('Record not found.', 404);
+  }
+
+  const isOwner = record.userId.toString() === req.user.userId;
+  let wrappedKeyForCaller = isOwner ? record.wrappedOwnerKey : null;
+
+  if (!isOwner) {
+    if (req.user.role === 'doctor') {
+      const consent = await verifyDoctorRecordConsent(req.user.userId, record._id);
+      if (consent) {
+        wrappedKeyForCaller = consent.wrappedKey;
+      }
+    }
+
+    if (!wrappedKeyForCaller) {
+      await logSecurityEvent({
+        eventType: 'UNAUTHORIZED_ACCESS',
+        actorId: req.user.userId,
+        actorRole: req.user.role,
+        targetUserId: record.userId,
+        resourceType: 'medical_record',
+        resourceId: record._id,
+        outcome: 'DENIED',
+        req,
+      });
+      throw new AppError('Forbidden: You are not authorized to download this medical document.', 403);
+    }
+  }
+
+  if (!record.isEncrypted || !record.encryption?.assetId) {
+    throw new AppError('This record does not have an encrypted vault asset.', 400);
+  }
+
+  const ciphertextBuffer = await fetchEncryptedAssetBuffer(
+    record.encryption.assetId,
+    record.encryption.storageProvider
+  );
+
+  await logSecurityEvent({
+    eventType: 'DOCUMENT_DOWNLOADED',
+    actorId: req.user.userId,
+    actorRole: req.user.role,
+    targetUserId: record.userId,
+    resourceType: 'medical_record',
+    resourceId: record._id,
+    outcome: 'SUCCESS',
+    req,
+    metadata: { isOwner },
+  });
+
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', 'application/octet-stream');
+  if (wrappedKeyForCaller) {
+    res.setHeader('X-Wrapped-Key', Buffer.from(JSON.stringify(wrappedKeyForCaller)).toString('base64url'));
+  }
+  res.setHeader('X-Original-Mime-Type', record.encryption.originalMimeType || 'application/octet-stream');
+  res.setHeader('X-Ciphertext-Sha256', record.encryption.ciphertextSha256);
+
+  res.status(200).send(ciphertextBuffer);
 });
 
 /**
@@ -664,6 +897,8 @@ export {
   listRecords,
   getRecord,
   createRecord,
+  createEncryptedRecord,
+  downloadEncryptedRecord,
   updateRecord,
   deleteRecord,
   analyzeRecord,

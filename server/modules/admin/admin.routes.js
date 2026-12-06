@@ -2,7 +2,7 @@ import express from 'express';
 import * as controller from './admin.controller.js';
 import * as emergencyAdminController from './admin-emergency.controller.js';
 import { verifyAuth } from '../../middleware/authentication.middleware.js';
-import { authorizeRoles } from '../../middleware/authorization.middleware.js';
+import { authorizeRoles, blockAdminMedicalBypass } from '../../middleware/authorization.middleware.js';
 
 const router = express.Router();
 
@@ -31,10 +31,10 @@ router.get('/users/:id', controller.getUserById);
 router.patch('/users/:id/role', controller.updateUserRole);
 router.delete('/users/:id', controller.deleteUser);
 
-// Platform-wide medical data access
-router.get('/records', controller.getAllRecords);
-router.get('/prescriptions', controller.getAllPrescriptions);
-router.get('/timeline-events', controller.getAllTimelineEvents);
+// Platform-wide medical data access is explicitly blocked under privacy-first architecture
+router.get('/records', blockAdminMedicalBypass, controller.getAllRecords);
+router.get('/prescriptions', blockAdminMedicalBypass, controller.getAllPrescriptions);
+router.get('/timeline-events', blockAdminMedicalBypass, controller.getAllTimelineEvents);
 
 // Emergency & Ambulance Provider Management
 router.get('/providers', emergencyAdminController.listProviders);
