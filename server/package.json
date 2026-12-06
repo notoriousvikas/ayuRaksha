@@ -38,6 +38,11 @@
     "nodemon": "^3.1.9",
     "supertest": "^7.3.2"
   },
+  "overrides": {
+    "mongodb": {
+      "gcp-metadata": ">=5.2.0"
+    }
+  },
   "author": "vikas",
   "license": "ISC",
   "description": ""
