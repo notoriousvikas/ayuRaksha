@@ -18,7 +18,7 @@ async function startServer() {
     const httpServer = http.createServer(app);
     initSocketServer(httpServer, allowedOrigins);
 
-    httpServer.listen(PORT, () => {
+    httpServer.listen(PORT, '0.0.0.0', () => {
       console.log(`Server listening on port ${PORT} (HTTP + Socket.IO)`);
     });
 
