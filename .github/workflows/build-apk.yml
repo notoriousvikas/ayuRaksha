@@ -1,0 +1,33 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sos-apk
+    env:
+      EXPO_PUBLIC_API_URL: https://ayuraksha-1.onrender.com
+      EXPO_PUBLIC_SOCKET_URL: https://ayuraksha-1.onrender.com
+      EXPO_PUBLIC_MEDIVAULT_WEB_URL: https://ayuraksha.vercel.app
+      EXPO_PUBLIC_USE_DEV_MOCKS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: sos-apk/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ayuraksha-sos-apk
+          path: sos-apk/android/app/build/outputs/apk/release/*.apk
